@@ -1344,11 +1344,13 @@ function openTechLogin(){
     if(!phone||!pin){if(error){error.textContent="Completeaza telefonul si PIN-ul.";error.style.display="block";}window.__ofreshFilerLoginBusy=false;return;}
     submitButton.disabled=true;submitButton.textContent="Se verifica...";
     try{
-      const r=await api({action:"loginFiler",telefon:phone,pin:pin});
-      if(!r||r.success!==true)throw new Error(r?.error||"Nu am putut valida contul Filer.");
-      if(!Array.isArray(r.locations))throw new Error("Autentificarea a reusit, dar lista de clienti nu a fost returnata.");
-      filerSession={id:r.user?.["ID Utilizator"]||"",name:r.user?.Nume||"Filer",phone:phone,pin:pin,zones:r.allowedZones||[],equipmentTypes:r.allowedEquipmentTypes||[]};
-      techSession=null;commercialSession=null;adminSession=null;filerState=r;
+      const auth=await ofreshSupabaseMobileLogin(phone,pin),profile=auth.profile||{};
+      if(String(profile.rol||"").toLowerCase()!=="filer")throw new Error("Contul nu are rol Filer activ in Supabase.");
+      filerSession={id:profile.id||"",name:profile.nume||"Filer",phone:phone,pin:"",zones:[],equipmentTypes:[]};
+      techSession=null;commercialSession=null;adminSession=null;
+      const r=await api({action:"filerData"});
+      if(!r||r.success!==true||!Array.isArray(r.locations))throw new Error(r?.error||"Autentificarea a reusit, dar lista de clienti nu a fost returnata.");
+      filerState=r;filerSession.zones=r.allowedZones||[];filerSession.equipmentTypes=r.allowedEquipmentTypes||[];
       filerView="home";filerSelectedLocationKey="";filerSelectedMachineRow=0;filerSearchTerm="";
       document.getElementById("techLoginScreen")?.remove();document.body.classList.remove("techLoginActive");
       filerApplyDedicatedShell();showFilerCurrentView();
