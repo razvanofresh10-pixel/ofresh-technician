@@ -681,10 +681,11 @@ if ("serviceWorker" in navigator) {
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
  // Recuperarea PIN-ului se face exclusiv prin Google Apps Script.
 
- const API_URL="https://script.google.com/macros/s/AKfycbwJbdx7a7lG2OpxKW53zzXQ20rQ1IKWLlYIo5UZ7rH7_EjAwiZFXCCozlndzt56O4Ml/exec";
+
 const pages={dashboard:"Dashboard",clienti:"Clienti",aparate:"Aparate",interventii:"Interventii",interventiiEspresso:"Service Espressoare",filtre:"Filtre",stoc:"Stoc",tehnicieni:"Tehnicieni",rapoarte:"Rapoarte",utilizatori:"Utilizatori",comercial:"Comercial",setari:"Setari"};
 const icons={dashboard:"D",clienti:"C",aparate:"A",interventii:"I",interventiiEspresso:"☕",filtre:"F",stoc:"S",tehnicieni:"T",rapoarte:"R",utilizatori:"U",comercial:"💼",setari:"⚙"};
 const interventionTypes=["Igienizare","Schimbare filtru","Inlocuire piese","Verificare aparat / testare","Mentenanta 6 luni","Mentenanta 1 an","Interventie la cerere client","Alta interventie"];
@@ -709,23 +710,26 @@ function warmAdminLoginCache(){
   return ofreshAdminLoginWarmPromise;
 }
 
-function api(params){return new Promise((resolve,reject)=>{const action=String(params?.action||'');const filerTrack=/^(loginFiler|filerData|filerUpdateLocation|filerUpdateGps|filerUpdateMachine|filerSaveVisit|filerUploadPhotoChunk|filerFinalizePhotoUpload|filerFinalizePhotoUploads)$/.test(action);const adminTrack=/^(loginUser|warmAdminLoginCache|dashboardData|readSheets|technicianData|commercialLogin|commercialData|uploadPhotoChunk|finalizePhotoUpload)$/.test(action);const track=filerTrack||adminTrack;const t0=performance.now();const cb="ofresh_cb_"+Date.now()+Math.random().toString(36).slice(2);const s=document.createElement("script");s.async=true;s.referrerPolicy="no-referrer-when-downgrade";let done=false;function clean(){clearTimeout(to);try{delete window[cb]}catch{};if(s.parentNode)s.parentNode.removeChild(s)}function perf(d,serverOverride){if(!track)return;const ms=Math.round(performance.now()-t0);window.__ofreshLastApiMs=ms;if(filerTrack)window.__ofreshFilerLastApiMs=ms;const server=serverOverride??d?.diagnostics?.timings?.totalServerMs??d?.diagnostics?.timings?.contextMs??d?.elapsedMs??null;const details={action:action,networkMs:ms,serverMs:server,payloadChars:s.src.length,locations:d?.totalLocations,machines:d?.totalMachines};console.info(filerTrack?'[OFRESH FILER PERF]':'[OFRESH PERF]',details);}const to=setTimeout(()=>{if(done)return;done=true;clean();perf(null);reject(new Error("Google Sheet nu a raspuns. Verifica internetul si deployment-ul Web app."))},25000);window[cb]=d=>{if(done)return;done=true;clean();const serverMs=d&&typeof d==='object'?d.__ofreshServerMs:undefined;if(d&&typeof d==='object')try{delete d.__ofreshServerMs}catch{};perf(d,serverMs);resolve(d)};s.onerror=()=>{if(done)return;done=true;clean();perf(null);reject(new Error("Nu pot conecta OFRESH la Google Apps Script."))};s.src=API_URL+"?"+new URLSearchParams({...params,callback:cb,ts:Date.now()});document.head.appendChild(s)})}
-function apiPost(params){
-  return new Promise((resolve,reject)=>{
-    const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');
-    const frameName='ofresh_post_'+nonce;
-    const iframe=document.createElement('iframe');iframe.name=frameName;iframe.style.display='none';iframe.setAttribute('aria-hidden','true');
-    const form=document.createElement('form');form.method='POST';form.action=API_URL;form.target=frameName;form.style.display='none';
-    const payload={...params,__ofreshPostBridge:'1',__ofreshPostNonce:nonce};
-    Object.entries(payload).forEach(([key,value])=>{const input=document.createElement('input');input.type='hidden';input.name=key;input.value=String(value??'');form.appendChild(input);});
-    let done=false;const timeout=setTimeout(()=>finish(new Error('Google Apps Script nu a raspuns. Incearca din nou.')),30000);
-    function cleanup(){window.removeEventListener('message',onMessage);form.remove();iframe.remove();}
-    function finish(error,data){if(done)return;done=true;clearTimeout(timeout);cleanup();if(error)reject(error);else resolve(data);}
-    function onMessage(event){const d=event.data;if(!d||d.type!=='ofresh-api-response'||d.nonce!==nonce)return;finish(null,d.data);}
-    window.addEventListener('message',onMessage);document.body.append(iframe,form);form.submit();
-  });
+const OFRESH_SUPABASE_URL="https://zlbgxeaasctnfmjsrvql.supabase.co";
+const OFRESH_SUPABASE_KEY="sb_publishable_a02U8Z2mHoP80mvDATdHHg_8PxojMYb";
+let ofreshAccessToken=localStorage.getItem("ofresh_supabase_access_token")||"";
+let ofreshAuthRole=localStorage.getItem("ofresh_supabase_role")||"";
+const ofreshSupabase=window.supabase?.createClient?window.supabase.createClient(OFRESH_SUPABASE_URL,OFRESH_SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+if(ofreshSupabase){ofreshSupabase.auth.getSession().then(({data})=>{const token=data?.session?.access_token;if(token){ofreshAccessToken=token;localStorage.setItem("ofresh_supabase_access_token",token);}}).catch(()=>{});}
+function ofreshSetSession(session,role){ofreshAccessToken=session?.access_token||"";ofreshAuthRole=String(role||"").trim().toLowerCase();if(ofreshAccessToken)localStorage.setItem("ofresh_supabase_access_token",ofreshAccessToken);else localStorage.removeItem("ofresh_supabase_access_token");if(ofreshAuthRole)localStorage.setItem("ofresh_supabase_role",ofreshAuthRole);else localStorage.removeItem("ofresh_supabase_role");}
+function ofreshClearSession(){ofreshSetSession(null,"");if(ofreshSupabase)ofreshSupabase.auth.signOut().catch(()=>{});}
+function ofreshCurrentRole(){if(adminSession)return "administrator";if(commercialSession)return "comercial";if(filerSession)return "filer";if(techSession)return "tehnician";return ofreshAuthRole;}
+async function api(params){
+ const started=performance.now(),action=String(params?.action||"read"),headers={"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY};
+ if(ofreshAccessToken)headers.Authorization="Bearer "+ofreshAccessToken;
+ const role=ofreshCurrentRole();if(role)headers["x-ofresh-role"]=role;
+ let response;try{response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/ofresh-online-api",{method:"POST",headers,body:JSON.stringify(params||{}),cache:"no-store"});}catch(error){throw new Error("Nu pot conecta OFRESH la Supabase. Verifica internetul.");}
+ let data;try{data=await response.json();}catch{throw new Error("Raspuns invalid de la serverul OFRESH.");}
+ if(!response.ok||data?.success===false){const error=new Error(data?.error||("Eroare server ("+response.status+")."));error.status=response.status;error.payload=data;throw error;}
+ if(["dashboardData","readSheets","commercialData","commercialHistory","commercialEspressoHistory","uploadPhotoChunk","finalizePhotoUpload","filerData","filerSaveVisit","filerUploadPhotoChunk","filerFinalizePhotoUpload","filerFinalizePhotoUploads"].includes(action))console.info("[OFRESH SUPABASE PERF]",{action,networkMs:Math.round(performance.now()-started),status:response.status});
+ return data;
 }
-
+function apiPost(params){return api(params);}
 function buildClientsFromMachines(machines){
   const rows=Array.isArray(machines)?machines:[];
   const map=new Map();
