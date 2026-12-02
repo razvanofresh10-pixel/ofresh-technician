@@ -1292,7 +1292,7 @@ function openTechLogin(){
     try{
       if(!ofreshSupabase)throw new Error("Modulul de autentificare Supabase nu s-a incarcat. Reincarca pagina.");
       const normalizedPhone=phone.startsWith("+")?phone:(phone.startsWith("0")?"+4"+phone:"+40"+phone);
-      const auth=await api({action:"mobileLogin",phone:normalizedPhone,pin:pin});
+      await ofreshSupabase.auth.signOut();\n      const auth=await api({action:"mobileLogin",phone:normalizedPhone,pin:pin});
       if(!auth||!auth.success||!auth.token)throw new Error(auth?.error||"Nu am putut valida contul Filer.");
       const profile=auth.profile||{};
       if(String(profile.rol||"").toLowerCase()!=="filer")throw new Error("Contul nu are rol Filer in Supabase.");
@@ -1322,7 +1322,7 @@ async function loginTechnician(){
   try{
     if(!ofreshSupabase)throw new Error("Modulul de autentificare Supabase nu s-a incarcat. Reincarca pagina.");
     const normalizedPhone=phone.startsWith("+")?phone:(phone.startsWith("0")?"+4"+phone:"+40"+phone);
-    const r=await api({action:"mobileLogin",phone:normalizedPhone,pin:pin});
+    await ofreshSupabase.auth.signOut();\n    const r=await api({action:"mobileLogin",phone:normalizedPhone,pin:pin});
     if(!r||!r.success||!r.token)throw new Error(r?.error||"Telefonul sau PIN-ul este gresit.");
     const t=r.profile||{};ofreshSetSession({access_token:r.token},String(t.rol||"tehnician"));
     techSession={id:t.id||"",name:String(t.nume||"").trim(),phone:t.telefon||normalizedPhone};
