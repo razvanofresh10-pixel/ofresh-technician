@@ -688,6 +688,17 @@ if ("serviceWorker" in navigator) {
 const OFRESH_SUPABASE_URL="https://zlbgxeaasctnfmjsrvql.supabase.co";
 const OFRESH_SUPABASE_KEY="sb_publishable_a02U8Z2mHoP80mvDATdHHg_8PxojMYb";
 let ofreshSupabaseSession=null;
+let ofreshMobileSessionToken="";
+async function ofreshSupabaseMobileLogin(phone,pin){
+  const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/ofresh-online-api",{
+    method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY},
+    body:JSON.stringify({action:"mobileLogin",phone:String(phone||"").trim(),pin:String(pin||"").trim()})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.success||!data.token)throw new Error(data.error||"Autentificare mobila Supabase esuata.");
+  ofreshMobileSessionToken=data.token;
+  return data;
+}
 async function ofreshSupabaseSignIn(email,password){
   const response=await fetch(OFRESH_SUPABASE_URL+"/auth/v1/token?grant_type=password",{
     method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY},
@@ -699,9 +710,10 @@ async function ofreshSupabaseSignIn(email,password){
   return data;
 }
 async function ofreshSupabaseApi(action,payload={},role){
-  if(!ofreshSupabaseSession?.access_token)throw new Error("Sesiunea Supabase lipseste. Autentifica-te din nou.");
+  const token=ofreshSupabaseSession?.access_token||ofreshMobileSessionToken;
+  if(!token)throw new Error("Sesiunea Supabase lipseste. Autentifica-te din nou.");
   const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/ofresh-online-api",{
-    method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+ofreshSupabaseSession.access_token,"x-ofresh-role":String(role||"administrator")},
+    method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token,"x-ofresh-role":String(role||"administrator")},
     body:JSON.stringify({...payload,action})
   });
   const data=await response.json().catch(()=>({}));
@@ -735,12 +747,17 @@ function warmAdminLoginCache(){
 
 async function api(params){
   const action=String(params?.action||"");
-  if(adminSession && !commercialSession && !techSession && !filerSession){
-    const payload={...params};delete payload.callback;delete payload.ts;
+  let activeRole="",activeToken="";
+  if(adminSession&&!commercialSession&&!techSession&&!filerSession){activeRole="administrator";activeToken=ofreshSupabaseSession?.access_token||"";}
+  else if(filerSession){activeRole="filer";activeToken=ofreshMobileSessionToken;}
+  else if(techSession){activeRole="tehnician";activeToken=ofreshMobileSessionToken;}
+  if(activeToken){
+    const payload={...params};delete payload.callback;delete payload.ts;delete payload.telefon;delete payload.pin;
     const t0=performance.now();
-    const data=await ofreshSupabaseApi(action,payload,"administrator");
+    const data=await ofreshSupabaseApi(action,payload,activeRole);
     window.__ofreshLastApiMs=Math.round(performance.now()-t0);
-    console.info("[OFRESH SUPABASE]",{action,networkMs:window.__ofreshLastApiMs});
+    if(activeRole==="filer")window.__ofreshFilerLastApiMs=window.__ofreshLastApiMs;
+    console.info("[OFRESH SUPABASE]",{action,role:activeRole,networkMs:window.__ofreshLastApiMs});
     return data;
   }
   return new Promise((resolve,reject)=>{
