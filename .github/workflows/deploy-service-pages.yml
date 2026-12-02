@@ -1,0 +1,49 @@
+name: Deploy SERVICE OFRESH to GitHub Pages
+
+on:
+  push:
+    branches:
+      - deploy-ofresh-service
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: service-ofresh-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SERVICE branch
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Validate SERVICE files
+        run: |
+          test -s index.html
+          test -s manifest.webmanifest
+          test -s sw.js
+          test -s icons/icon-192.png
+          test -s icons/icon-512.png
+          grep -q 'zlbgxeaasctnfmjsrvql.supabase.co' index.html
+          grep -q 'Inlocuire butelie CO2 2,5 L' index.html
+          grep -q 'Inlocuire butelie CO2 5 L' index.html
+
+      - name: Upload SERVICE site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+
+      - name: Publish SERVICE site
+        id: deployment
+        uses: actions/deploy-pages@v4
