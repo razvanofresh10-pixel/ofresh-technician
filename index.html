@@ -1375,28 +1375,22 @@ async function loginTechnician(){
   const phone=v("loginTelefon").replace(/\s+/g,"").replace(/-/g,"");
   const pin=v("loginPin").trim();
   const err=document.getElementById("techLoginError");
-  const showTechError=(message)=>{if(err){err.textContent=message;err.style.display="block";}else{msg(message,false)}};
+  const showTechError=(message)=>{if(err){err.textContent=message;err.style.display="block";}else msg(message,false);};
   if(!phone||!pin){showTechError("Completeaza telefonul si PIN-ul.");return false;}
   if(err)err.style.display="none";
   try{
-    const r=await api({action:"login",telefon:phone,pin:pin});
-    if(!r||!r.success)throw new Error(r?.error||"Telefonul sau PIN-ul este gresit.");
-    const t=r.technician||r.user||{};
-    const matchedLocal=getTechnicians().find(x=>String(technicianPhone(x)).replace(/\D/g,"")===phone.replace(/\D/g,""));
-    const resolvedName=t.nume||t.Nume||t["Nume tehnician"]||t.name||t.fullName||t["Nume complet"]||t["Nume si prenume"]|| (matchedLocal?technicianName(matchedLocal):"");
-    techSession={id:t.id||t["ID Tehnician"]||t["ID Utilizator"]||"",name:String(resolvedName||"").trim(),phone:t.telefon||t.Telefon||phone};
+    const auth=await ofreshSupabaseMobileLogin(phone,pin);
+    const t=auth.profile||{};
+    const resolvedName=t.nume||t.Nume||t.name||t.full_name||"";
+    techSession={id:t.id||"",name:String(resolvedName||"Tehnician").trim(),phone:t.telefon||phone};
+    filerSession=null;commercialSession=null;adminSession=null;
     try{localStorage.setItem("ofresh_tech_session",JSON.stringify(techSession));}catch(e){}
-    techView="home";
-    technicianDataLoading=true;
-    console.info('[OFRESH TECH PERF]',{phase:'login-success',hasName:!!techSession.name,technicianFields:Object.keys(t)});
-    document.getElementById("techLoginScreen")?.remove();
-    document.body.classList.remove("techLoginActive");
-    showTechnicianHome();
-    load(true);
-    return true;
-  }catch(e){showTechError(e.message||"Nu am putut valida accesul Tehnician.");return false}
+    techView="home";technicianDataLoading=true;
+    console.info("[OFRESH SUPABASE]",{phase:"mobile-login",role:t.rol||"tehnician",hasName:!!techSession.name});
+    document.getElementById("techLoginScreen")?.remove();document.body.classList.remove("techLoginActive");
+    showTechnicianHome();load(true);return true;
+  }catch(e){showTechError(e.message||"Nu am putut valida accesul Tehnician.");return false;}
 }
-
 function logoutTechnician(){
   techView="home";
   techSession=null;
@@ -3944,49 +3938,41 @@ async function confirmImport(rows){try{closeModal();if(!rows.length)return msg("
 // aceleasi tabele Aparate/Locatii; datele de service sunt separate.
 // ============================================================================
 function openFilerLogin(){
-  document.getElementById('techLoginScreen')?.remove();
-  document.getElementById('filerLoginScreen')?.remove();
-  const screen=document.createElement('div');
-  screen.id='filerLoginScreen';
-  screen.className='techOverlay';
+  document.getElementById("techLoginScreen")?.remove();
+  document.getElementById("filerLoginScreen")?.remove();
+  const screen=document.createElement("div");screen.id="filerLoginScreen";screen.className="techOverlay";
   screen.innerHTML=`<form id="filerLoginForm" class="techLoginCard" role="dialog" aria-modal="true" aria-label="Acces Filler" novalidate>
     <button type="button" class="techLoginClose" aria-label="Inchide" title="Inchide accesul Filler" onclick="document.getElementById('filerLoginScreen')?.remove();document.body.classList.remove('techLoginActive');showAccessPage()">×</button>
-    <div class="techLoginLogo">OFRESH</div>
-    <div class="techLoginEyebrow">OFRESH ONLINE</div>
-    <h2>Acces Filler</h2>
+    <div class="techLoginLogo">OFRESH</div><div class="techLoginEyebrow">OFRESH ONLINE</div><h2>Acces Filler</h2>
     <div id="filerLoginError" class="techLoginError" role="alert" aria-live="polite"></div>
     <div class="techLoginField"><label for="f_filerTelefon">Telefon</label><input id="f_filerTelefon" type="tel" inputmode="tel" autocomplete="tel" placeholder="Numar de telefon" required></div>
     <div class="techLoginField"><label for="f_filerPin">PIN</label><input id="f_filerPin" type="password" inputmode="text" autocomplete="current-password" placeholder="PIN sau cod de acces" required></div>
-    
-    <button type="submit" class="techLoginButton" id="filerLoginSubmit">Intra in modul Filler</button>
-  </form>`;
-  document.body.classList.add('techLoginActive');
-  document.body.appendChild(screen);
+    <button type="submit" class="techLoginButton" id="filerLoginSubmit">Intra in modul Filler</button></form>`;
+  document.body.classList.add("techLoginActive");document.body.appendChild(screen);
   const submit=async()=>{
-    if(window.__ofreshFilerLoginBusy)return;
-    window.__ofreshFilerLoginBusy=true;
-    const error=document.getElementById('filerLoginError');
-    const phone=String(document.getElementById('f_filerTelefon')?.value||'').trim();
-    const pin=String(document.getElementById('f_filerPin')?.value||'').trim();
-    if(!phone||!pin){if(error){error.textContent='Completeaza telefonul si PIN-ul.';error.style.display='block';}window.__ofreshFilerLoginBusy=false;return;}
-    const submitButton=document.getElementById('filerLoginSubmit');
-    if(submitButton){submitButton.disabled=true;submitButton.textContent='Se verifica...';}
+    if(window.__ofreshFilerLoginBusy)return;window.__ofreshFilerLoginBusy=true;
+    const error=document.getElementById("filerLoginError");
+    const phone=String(document.getElementById("f_filerTelefon")?.value||"").trim();
+    const pin=String(document.getElementById("f_filerPin")?.value||"").trim();
+    const btn=document.getElementById("filerLoginSubmit");
+    if(!phone||!pin){if(error){error.textContent="Completeaza telefonul si PIN-ul.";error.style.display="block";}window.__ofreshFilerLoginBusy=false;return;}
+    if(btn){btn.disabled=true;btn.textContent="Se verifica...";}
     try{
-      const r=await api({action:'loginFiler',telefon:phone,pin:pin});
-      if(!r||r.success!==true)throw new Error(r?.error||'Nu am putut valida contul Filer.');
-      if(!Array.isArray(r.locations))throw new Error('Autentificarea a reusit, dar lista de clienti nu a fost returnata.');
-      filerSession={id:r.user?.['ID Utilizator']||'',name:r.user?.Nume||'Filer',phone:phone,pin:pin,zones:r.allowedZones||[],equipmentTypes:r.allowedEquipmentTypes||[]};
+      const auth=await ofreshSupabaseMobileLogin(phone,pin);
+      const profile=auth.profile||{};
+      if(String(profile.rol||"").toLowerCase()!=="filer")throw new Error("Contul nu are rolul Filer activ in Supabase.");
+      filerSession={id:profile.id||"",name:profile.nume||"Filer",phone:phone,zones:[],equipmentTypes:[]};
       techSession=null;commercialSession=null;adminSession=null;
-      filerState=r;
-      filerView='home';filerSelectedLocationKey='';filerSelectedMachineRow=0;filerSearchTerm='';
-      document.getElementById('filerLoginScreen')?.remove();
-      filerApplyDedicatedShell();
-      showFilerCurrentView();
-    }catch(e){if(error){error.textContent=e.message||'Autentificare esuata.';error.style.display='block';}else msg(e.message||'Autentificare esuata.',false);}
-    finally{window.__ofreshFilerLoginBusy=false;const btn=document.getElementById('filerLoginSubmit');if(btn){btn.disabled=false;btn.textContent='Intra in modul Filler';}}
+      const data=await api({action:"filerData"});
+      if(!data||data.success!==true||!Array.isArray(data.locations))throw new Error(data?.error||"Nu am putut incarca lista de clienti Filer.");
+      filerSession.zones=data.allowedZones||[];filerSession.equipmentTypes=data.allowedEquipmentTypes||[];
+      filerState=data;filerView="home";filerSelectedLocationKey="";filerSelectedMachineRow=0;filerSearchTerm="";
+      screen.remove();filerApplyDedicatedShell();showFilerCurrentView();
+    }catch(e){if(error){error.textContent=e.message||"Autentificare esuata.";error.style.display="block";}}
+    finally{window.__ofreshFilerLoginBusy=false;const submitButton=document.getElementById("filerLoginSubmit");if(submitButton){submitButton.disabled=false;submitButton.textContent="Intra in modul Filler";}}
   };
-  document.getElementById('filerLoginForm')?.addEventListener('submit',ev=>{ev.preventDefault();submit();});
-  setTimeout(()=>document.getElementById('f_filerTelefon')?.focus(),50);
+  document.getElementById("filerLoginForm")?.addEventListener("submit",ev=>{ev.preventDefault();submit();});
+  setTimeout(()=>document.getElementById("f_filerTelefon")?.focus(),50);
 }
 function filerLogUiPerf_(label,started){
   const ms=Math.round(performance.now()-started);
