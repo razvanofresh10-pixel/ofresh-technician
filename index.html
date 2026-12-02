@@ -737,8 +737,8 @@ async function api(params){
  if(["dashboardData","readSheets","commercialData","commercialHistory","commercialEspressoHistory","uploadPhotoChunk","finalizePhotoUpload","filerData","filerSaveVisit","filerUploadPhotoChunk","filerFinalizePhotoUpload","filerFinalizePhotoUploads"].includes(action))console.info("[OFRESH SUPABASE PERF]",{action,networkMs:Math.round(performance.now()-started),status:response.status});
  // Dupa operatiunile care modifica date sau fisiere, recitim consumul real Supabase.
  // Actualizarea este grupata intr-un singur refresh, nu la fiecare fragment foto.
- const resourceChangingActions=new Set(["add","update","delete","importAparateBatch","setMobilePin","provisionMobileUser","provisionCommercialUser","setFilerMachines","filerSaveVisit","filerFinalizePhotoUpload","filerFinalizePhotoUploads","filerUpdateGps","filerUpdateLocation","filerUpdateMachine","technicianUpdateMachine","technicianCompleteFilterChange","uploadPhoto","finalizePhotoUpload","saveGpsLocation"]);
- if(resourceChangingActions.has(action))queueOfreshResourceRefresh();
+ const resourceReadActions=new Set(["read","bootstrap","whoami","dashboardData","readSheets","commercialData","commercialHistory","commercialEspressoHistory","filerData","filerAccessOptions","findAparat","searchAparate","interventionExportData","listMobileProvisionCandidates","listMobileLinkedUsers","listCommercialProvisionCandidates","filerAssignmentData","mobileInterventionHistory","filerEnsureAccessColumns","checkFilterStock","adminUsage","publicMachine"]);
+ if(!resourceReadActions.has(action))queueOfreshResourceRefresh();
  return data;
 }
 function apiPost(params){return api(params);}
@@ -1694,7 +1694,7 @@ async function loadOfreshResourceUsage(force){
     const headers={"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY};
     if(ofreshAccessToken)headers.Authorization="Bearer "+ofreshAccessToken;
     const role=ofreshCurrentRole();if(role)headers["x-ofresh-role"]=role;
-    const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/ofresh-preview-api",{
+    const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/ofresh-online-api",{
       method:"POST",headers,body:JSON.stringify({action:"adminUsage"}),cache:"no-store"
     });
     const result=await response.json();
