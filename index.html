@@ -712,13 +712,21 @@ async function ofreshSupabaseSignIn(email,password){
   try{localStorage.setItem("ofresh_supabase_session",JSON.stringify(data));}catch{}
   return data;
 }
-async function ofreshSupabaseApi(action,payload={},role){
+async function ofreshRefreshSupabaseSession(){
+  const refreshToken=ofreshSupabaseSession?.refresh_token;if(!refreshToken)return false;
+  const response=await fetch(OFRESH_SUPABASE_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY},body:JSON.stringify({refresh_token:refreshToken})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.access_token)throw new Error(data.error_description||data.msg||"Sesiunea Supabase a expirat. Autentifica-te din nou.");
+  ofreshSupabaseSession=data;try{localStorage.setItem("ofresh_supabase_session",JSON.stringify(data));}catch{}return true;
+}
+async function ofreshSupabaseApi(action,payload={},role,retried=false){
   const token=ofreshSupabaseSession?.access_token||ofreshMobileSessionToken;
   if(!token)throw new Error("Sesiunea Supabase lipseste. Autentifica-te din nou.");
   const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/"+OFRESH_API_FUNCTION,{
     method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token,"x-ofresh-role":String(role||"administrator")},
     body:JSON.stringify({...payload,action})
   });
+  if(response.status===401&&!retried&&ofreshSupabaseSession?.refresh_token){await ofreshRefreshSupabaseSession();return ofreshSupabaseApi(action,payload,role,true);}
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.success===false)throw new Error(data.error||"Cererea catre Supabase a esuat.");
   if(action!=="adminUsage" && ["add","update","delete","uploadPhoto","uploadPhotoChunk","finalizePhotoUpload","filerSaveVisit","filerUploadPhotoChunk","filerFinalizePhotoUpload","filerFinalizePhotoUploads","filerUpdateGps","filerUpdateLocation","filerUpdateMachine","saveGpsLocation","technicianUpdateMachine","technicianCompleteFilterChange"].includes(action) && document.getElementById("ofreshResourceBackdrop")){
