@@ -861,7 +861,7 @@ window.addEventListener('pagehide',()=>{if(ofreshCacheSaveTimer){clearTimeout(of
 
 const ofreshLoadedSheets = new Set();
 // Cereri in curs pe fiecare foaie: navigarea rapida intre module nu mai
-// porneste de mai multe ori aceeasi citire Google Sheets.
+// porneste de mai multe ori aceeasi citire Supabase.
 const ofreshSheetLoadPromises = new Map();
 let ofreshNavigationToken = 0;
 // Evita cereri paralele: modulele Administrator asteapta finalizarea incarcarii initiale Dashboard.
@@ -1587,7 +1587,7 @@ async function saveClientGPS(id){
 }
 function technicianPhoneForForm(x){
   let phone=String(technicianPhone(x)||"").trim();
-  // Google Sheets may return a numeric phone without its leading zero.
+  // Supabase may return a numeric phone without its leading zero.
   const digits=phone.replace(/\\D/g,"");
   if(digits.length===9 && !phone.startsWith("+")) phone="0"+digits;
   return phone;
@@ -1962,7 +1962,7 @@ async function openHiddenSyncMenu(event){
   await syncOfreshExcelToSheets();
 }
 
-// Sincronizeaza in Google Sheets valorile de producator, tip echipament si model din mapping-ul Excel OFRESH.
+// Sincronizeaza in Supabase valorile de producator, tip echipament si model din mapping-ul Excel OFRESH.
 async function syncOfreshExcelToSheets(){
   if(!adminSession)return msg("Sincronizarea este disponibila doar pentru administrator.",false);
   const machines=db.Aparate||[];
