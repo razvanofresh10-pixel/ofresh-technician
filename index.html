@@ -4378,6 +4378,7 @@ async function filerSaveVisit(row){
 }
 
 function logoutFiler(){
+  ofreshClearSession();
   filerSession=null;filerState={locations:[],totalLocations:0,totalMachines:0,allowedZones:[],allowedEquipmentTypes:[]};filerView='home';filerSelectedLocationKey='';filerSelectedMachineRow=0;filerSearchTerm='';
   filerRestoreAppShell();
   showAccessPage();
@@ -4634,6 +4635,7 @@ function logoutApplication(){
   commercialCounty="";
   searchTerm="";
   try{localStorage.removeItem("ofresh_tech_session");}catch(e){}
+  ofreshClearSession();
   closeModal();
   showAccessPage();
 }
