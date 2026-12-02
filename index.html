@@ -746,19 +746,6 @@ function uid(p){return p+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7
 function setSearch(v){searchTerm=v||"";render()}
 function clearSearch(){searchTerm="";document.getElementById("globalSearch").value="";render()}
 function msg(t,ok=true){const e=document.getElementById("message");e.textContent=t;e.className="message "+(ok?"ok":"err");setTimeout(()=>{e.className="message"},3600)}
-let ofreshAdminLoginWarmPromise=null;
-let ofreshAdminLoginWarmAt=0;
-function warmAdminLoginCache(){
-  if(ofreshAdminLoginWarmPromise) return ofreshAdminLoginWarmPromise;
-  // Cache-ul serverului expira in 120s; il consideram pregatit 90s.
-  if(ofreshAdminLoginWarmAt && Date.now()-ofreshAdminLoginWarmAt<90000) return Promise.resolve({success:true,cached:true});
-  ofreshAdminLoginWarmPromise=api({action:'warmAdminLoginCache'})
-    .then(r=>{if(!r||r.success!==true)throw new Error(r?.error||'Nu am putut pregati autentificarea.');ofreshAdminLoginWarmAt=Date.now();console.info('[OFRESH PERF]',{phase:'admin-login-cache-ready',serverMs:r.__ofreshServerMs??r.elapsedMs??null,cached:!!r.cached});return r;})
-    .catch(e=>{console.warn('[OFRESH] Admin login cache warm-up skipped:',e);return null;})
-    .finally(()=>{ofreshAdminLoginWarmPromise=null;});
-  return ofreshAdminLoginWarmPromise;
-}
-
 async function api(params){
   const action=String(params?.action||"");
   let activeRole="",activeToken="";
@@ -4679,7 +4666,7 @@ function closeTechLogin(){
 }
 function showAccessPage(){
   // Incepe incalzirea cache-ului in timp ce utilizatorul se afla pe ecranul de acces.
-  warmAdminLoginCache();
+
   filerRestoreAppShell();
   document.body.classList.remove("ofreshFilerMode");
   document.body.classList.add("ofreshAccess"); document.querySelector(".sidebar")?.classList.add("accessHiddenForce"); document.querySelector(".topbar")?.classList.add("accessHiddenForce");
@@ -4779,7 +4766,7 @@ async function completePinRecoveryUi(){
 
 function openAdminLogin(){
   // Refoloseste preincalzirea pornita pe ecranul principal; daca accesul este direct, o porneste acum.
-  warmAdminLoginCache();
+
   modal("Acces Administrator",`<div>
     ${inputField("Adresa de e-mail","adminTelefon","","email")}
     ${inputField("Parola (PIN-ul existent)","adminPin","","password")}
@@ -4826,8 +4813,8 @@ else if(publicHashToken){publicMachinePage(publicHashToken,true);}
 else if(publicParams.get("m")|| (publicParams.get("public")==="1"&&(publicParams.get("aparat")||publicParams.get("serie")))){publicMachinePage(publicParams.get("m")||publicParams.get("aparat")||publicParams.get("serie"));}
 else {
   if(false && "serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("ofresh-sw.js").catch(()=>{});}
-  if(location.hash.includes("access_token=") || location.hash.includes("type=recovery") || location.hash.includes("error_code=")){ initPasswordRecovery(); }
-  else if(publicParams.get("filer")==="1"){setTimeout(openFilerLogin,50);}
+  // Linkurile Supabase de recuperare sunt tratate de handleSupabaseRecoveryLink() mai sus.
+  if(publicParams.get("filer")==="1"){setTimeout(openFilerLogin,50);}
   else if(publicParams.get("tehnician")==="1"){setTimeout(openTechLogin,50);}
   else if(publicParams.get("comercial")==="1"){setTimeout(openCommercial,50);}
   else if(publicParams.get("administrator")==="1"||publicParams.get("admin")==="1"){setTimeout(openAdminLogin,50);}
