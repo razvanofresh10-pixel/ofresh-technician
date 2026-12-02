@@ -735,6 +735,10 @@ async function api(params){
  let data;try{data=await response.json();}catch{throw new Error("Raspuns invalid de la serverul OFRESH.");}
  if(!response.ok||data?.success===false){const error=new Error(data?.error||("Eroare server ("+response.status+")."));error.status=response.status;error.payload=data;throw error;}
  if(["dashboardData","readSheets","commercialData","commercialHistory","commercialEspressoHistory","uploadPhotoChunk","finalizePhotoUpload","filerData","filerSaveVisit","filerUploadPhotoChunk","filerFinalizePhotoUpload","filerFinalizePhotoUploads"].includes(action))console.info("[OFRESH SUPABASE PERF]",{action,networkMs:Math.round(performance.now()-started),status:response.status});
+ // Dupa operatiunile care modifica date sau fisiere, recitim consumul real Supabase.
+ // Actualizarea este grupata intr-un singur refresh, nu la fiecare fragment foto.
+ const resourceChangingActions=new Set(["add","update","delete","importAparateBatch","setMobilePin","provisionMobileUser","provisionCommercialUser","setFilerMachines","filerSaveVisit","filerFinalizePhotoUpload","filerFinalizePhotoUploads","filerUpdateGps","filerUpdateLocation","filerUpdateMachine","technicianUpdateMachine","technicianCompleteFilterChange","uploadPhoto","finalizePhotoUpload","saveGpsLocation"]);
+ if(resourceChangingActions.has(action))queueOfreshResourceRefresh();
  return data;
 }
 function apiPost(params){return api(params);}
@@ -1672,6 +1676,15 @@ function ofreshResourceLevel(pct){
 }
 function ofreshResourceColor(level){
   return level>=3?"#c0392b":level>=2?"#d97706":level>=1?"#c58a16":"#20977f";
+}
+let ofreshResourceRefreshDebounce=null;
+function queueOfreshResourceRefresh(){
+  if(!document.getElementById("ofreshResourcePanel"))return;
+  if(ofreshResourceRefreshDebounce)clearTimeout(ofreshResourceRefreshDebounce);
+  ofreshResourceRefreshDebounce=setTimeout(()=>{
+    ofreshResourceRefreshDebounce=null;
+    loadOfreshResourceUsage();
+  },900);
 }
 async function loadOfreshResourceUsage(){
   const panel=document.getElementById("ofreshResourcePanel");
