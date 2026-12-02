@@ -1164,7 +1164,7 @@ async function load(background=false){
       msg('Nu am putut incarca locatiile tehnicianului: '+(e.message||'eroare necunoscuta'),false);
     }
     if(!background){
-      document.getElementById("app").innerHTML='<div class="panel"><div class="empty">Nu pot incarca datele din Google Sheet.<br><br>'+esc(e.message)+'<br><br><button class="primaryButton" onclick="load()">Reincearca</button></div></div>';
+      document.getElementById("app").innerHTML='<div class="panel"><div class="empty">Nu pot incarca datele din Supabase.<br><br>'+esc(e.message)+'<br><br><button class="primaryButton" onclick="load()">Reincearca</button></div></div>';
       msg(e.message,false);
     }
   }
@@ -1615,16 +1615,16 @@ async function saveTechnician(old={}){
   if(!name)return msg("Completeaza numele tehnicianului.",false);
   const rec={"ID Tehnician":technicianId(old)||uid("TECH"),"Nume":name,"Telefon":technicianPhoneForForm({Telefon:v("ttelefon")}),"PIN":v("tpin"),"Email":v("temail"),"Status":v("tstatus")||"Activ","Observatii":v("tobs"),"Data creare":old["Data creare"]||new Date().toISOString().slice(0,10)};
   try{
-    // Tehnicienii existenti doar local nu exista inca in Google Sheet. In acest caz facem ADD, nu UPDATE.
+    // Tehnicienii existenti doar local nu exista inca in Supabase. In acest caz facem ADD, nu UPDATE.
     const remote=Array.isArray(db.Tehnicieni)?db.Tehnicieni:[];
     const existsRemote=remote.some(x=>String(technicianId(x)).trim()===String(rec["ID Tehnician"]).trim());
     await saveTechnicianCentral(rec,existsRemote?rec["ID Tehnician"]:"");
     const arr=getTechnicians().filter(x=>technicianId(x)!==rec["ID Tehnician"]); arr.unshift(rec); saveTechnicians(arr);
-    closeModal();msg("Tehnician salvat in Google Sheet."); await load();
+    closeModal();msg("Tehnician salvat in Supabase."); await load();
     if(technicianReturnToIntervention){ technicianReturnToIntervention=false; openIntervention(); }
   }catch(e){
     const arr=getTechnicians().filter(x=>technicianId(x)!==rec["ID Tehnician"]); arr.unshift(rec); saveTechnicians(arr);
-    closeModal();msg("Eroare la sincronizarea cu Google Sheet: "+(e.message||e),false);
+    closeModal();msg("Eroare la sincronizarea cu Supabase: "+(e.message||e),false);
     if(technicianReturnToIntervention){ technicianReturnToIntervention=false; openIntervention(); } else techniciansPage();
   }
 }
