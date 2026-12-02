@@ -1678,14 +1678,17 @@ function ofreshResourceColor(level){
   return level>=3?"#c0392b":level>=2?"#d97706":level>=1?"#c58a16":"#20977f";
 }
 let ofreshResourceRefreshDebounce=null;
+let ofreshResourceLastFetchAt=0;
 function queueOfreshResourceRefresh(){
   if(ofreshResourceRefreshDebounce)clearTimeout(ofreshResourceRefreshDebounce);
   ofreshResourceRefreshDebounce=setTimeout(()=>{
     ofreshResourceRefreshDebounce=null;
-    loadOfreshResourceUsage();
+    loadOfreshResourceUsage(true);
   },900);
 }
-async function loadOfreshResourceUsage(){
+async function loadOfreshResourceUsage(force){
+  if(!force && Date.now()-ofreshResourceLastFetchAt<15000)return;
+  ofreshResourceLastFetchAt=Date.now();
   const note=document.getElementById("ofreshResourceNote");
   try{
     const headers={"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY};
@@ -1743,8 +1746,8 @@ function toggleOfreshResourcePanel(force){
   </section>\`;
   root.addEventListener("click",e=>{if(e.target===root)toggleOfreshResourcePanel(false);});
   document.body.appendChild(root);
-  loadOfreshResourceUsage();
-  ofreshResourceRefreshTimer=setInterval(loadOfreshResourceUsage,60000);
+  loadOfreshResourceUsage(true);
+  ofreshResourceRefreshTimer=setInterval(()=>loadOfreshResourceUsage(true),60000);
 }
 function render(){
   const ofreshRenderStarted=performance.now();
@@ -1753,7 +1756,7 @@ function render(){
   if(filerSession){document.body.classList.add("ofreshFilerMode");showFilerCurrentView();return}
   if(techSession){showTechnicianHome();return}
   if(commercialSession){commercialPage();return}
-  if(adminSession&&current==="dashboard"){nav();dashboard();return}
+  if(adminSession&&current==="dashboard"){loadOfreshResourceUsage(false);nav();dashboard();return}
   nav();
   const pageFn={dashboard:dashboard,clienti:clientsPage,aparate:machinesPage,interventii:interventionsPage,interventiiEspresso:espressoInterventionsPage,filtre:filtersPage,stoc:stockPage,tehnicieni:techniciansPage,rapoarte:reportsPage,utilizatori:usersPage,comercial:openCommercialFromAdmin,setari:settingsPage}[current]||dashboard;
   pageFn();
