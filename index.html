@@ -203,6 +203,23 @@ img{max-width:100%;height:auto}
 @media(max-width:1200px){.espressoHistoryTable th,.espressoHistoryTable td{font-size:10px;padding:7px 5px}.espressoHistoryTable th:nth-child(2),.espressoHistoryTable td:nth-child(2){width:20%}.espressoHistoryTable th:nth-child(4),.espressoHistoryTable td:nth-child(4){width:18%}}
 @media(max-width:900px){.tableWrap:has(.espressoHistoryTable){overflow-x:auto}.espressoHistoryTable{min-width:850px;table-layout:fixed}}
 
+
+/* Compact Supabase resource indicator */
+.ofreshResourceIndicator{display:flex;align-items:center;gap:7px;border:1px solid #dce5e2;background:#fff;color:#287d69;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.ofreshResourceIndicator:hover{background:#f3faf7;border-color:#a9d8ca}
+.ofreshResourceDot{width:7px;height:7px;border-radius:50%;background:#20977f;display:inline-block}
+.ofreshResourceBackdrop{position:fixed;inset:0;background:rgba(18,28,25,.28);z-index:19000;display:flex;justify-content:flex-end;align-items:flex-start;padding:76px 24px}
+.ofreshResourcePanel{width:min(360px,calc(100vw - 28px));background:#fff;border:1px solid #dce5e2;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.16);padding:17px;color:#20312e}
+.ofreshResourceHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}
+.ofreshResourceHead strong{font-size:14px}
+.ofreshResourceClose{border:0;background:transparent;font-size:20px;cursor:pointer;color:#71807b}
+.ofreshResourceMetric{padding:11px 0;border-top:1px solid #edf1ef}
+.ofreshResourceMetricTop{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:700}
+.ofreshResourceTrack{height:6px;border-radius:99px;background:#edf2f0;overflow:hidden;margin-top:8px}
+.ofreshResourceFill{height:100%;border-radius:99px;background:#20977f}
+.ofreshResourceNote{font-size:10px;color:#87938f;margin-top:10px;line-height:1.5}
+@media(max-width:700px){.topbar{padding:14px 16px}.ofreshResourceIndicator{font-size:0;padding:8px}.ofreshResourceIndicator .ofreshResourceLabel{display:none}.ofreshResourceBackdrop{padding:65px 12px}}
+
 </style>
 <style id="ofresh-client-search-final">
 .clientSearchPanel{margin-bottom:16px}.clientSearchRow{display:flex;gap:10px;align-items:center}.clientSearchBox{flex:1;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #d7e2df;border-radius:12px;padding:0 14px;min-height:46px}.clientSearchBox span{font-size:18px}.clientSearchBox input{border:0;outline:0;width:100%;font-size:14px;background:transparent;color:#173b35}.clientSearchBox input::placeholder{color:#8b9b98}@media(max-width:700px){.clientSearchRow{flex-direction:column;align-items:stretch}.clientSearchRow .secondaryButton{width:100%}}
@@ -666,7 +683,7 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
   </div>
 </aside>
 <main class="main">
-<header class="topbar"><div><div class="breadcrumb">OFRESH / <span id="crumb">Dashboard</span></div><h1 id="pageTitle">Dashboard</h1></div></header>
+<header class="topbar"><div><div class="breadcrumb">OFRESH / <span id="crumb">Dashboard</span></div><h1 id="pageTitle">Dashboard</h1></div><button type="button" class="ofreshResourceIndicator" onclick="toggleOfreshResourcePanel()" aria-label="Monitorizare resurse Supabase"><span class="ofreshResourceDot"></span><span class="ofreshResourceLabel">Resurse Supabase</span></button></header>
 <div class="wrap"><div id="app"><div class="loading">Se incarca OFRESH...</div></div></div>
 </main><div id="modalRoot"></div><div id="message" class="message"></div>
 <script>
@@ -1641,6 +1658,24 @@ function addAdminModuleBar(){
   bar.innerHTML=`<button type="button" class="adminModuleBackV32" onclick="adminBackToModules()">← Mod Administrator</button>`;
   app.insertBefore(bar,app.firstChild);
 }
+
+function toggleOfreshResourcePanel(force){
+  const existing=document.getElementById("ofreshResourceBackdrop");
+  if(existing){if(force===true)return;existing.remove();return;}
+  if(force===false)return;
+  const root=document.createElement("div");
+  root.id="ofreshResourceBackdrop";root.className="ofreshResourceBackdrop";
+  root.innerHTML=`<section class="ofreshResourcePanel" role="dialog" aria-modal="true" aria-label="Monitorizare resurse Supabase">
+    <div class="ofreshResourceHead"><strong>Monitorizare Supabase</strong><button class="ofreshResourceClose" type="button" aria-label="Inchide" onclick="toggleOfreshResourcePanel(false)">×</button></div>
+    <div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Database</span><span>22,0 MB / 500 MB · 4,4%</span></div><div class="ofreshResourceTrack"><div class="ofreshResourceFill" style="width:4.4%"></div></div></div>
+    <div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Storage fotografii</span><span>0,72 MB / 1 GB · 0,07%</span></div><div class="ofreshResourceTrack"><div class="ofreshResourceFill" style="width:0.07%"></div></div></div>
+    <div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Trafic (Egress)</span><span>Date indisponibile</span></div><div class="ofreshResourceTrack"><div class="ofreshResourceFill" style="width:0%;background:#aab5b1"></div></div></div>
+    <div class="ofreshResourceNote">Ultima citire verificata: 02.12.2026. Valorile Database si Storage sunt o citire directa din baza de date, nu se actualizeaza automat inca. Praguri de alerta propuse: 70% / 85% / 95% — alertele automate vor fi activate dupa conectarea sursei oficiale de usage si trafic.</div>
+  </section>`;
+  root.addEventListener("click",e=>{if(e.target===root)root.remove();});
+  document.body.appendChild(root);
+}
+
 function render(){
   const ofreshRenderStarted=performance.now();
   document.body.classList.remove("ofreshAccess");
