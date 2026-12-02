@@ -768,7 +768,6 @@ async function api(params){
     if(!response.ok||data.success===false)throw new Error(data.error||"Nu am putut deschide fisa publica a aparatului.");
     return data;
   }
-  if(action==="warmAdminLoginCache")return {success:true,disabled:true};
   throw new Error("Actiunea "+(action||"necunoscuta")+" necesita autentificare Supabase. Operatiunile aplicatiei nu mai folosesc Google Apps Script.");
 }
 function apiPost(params){return api(params);}
