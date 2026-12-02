@@ -217,6 +217,12 @@ img{max-width:100%;height:auto}
 .ofreshResourceMetricTop{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:700}
 .ofreshResourceTrack{height:6px;border-radius:99px;background:#edf2f0;overflow:hidden;margin-top:8px}
 .ofreshResourceFill{height:100%;border-radius:99px;background:#20977f}
+.ofreshResourceFill.warning{background:#d49a24}.ofreshResourceFill.upgrade{background:#e07b2d}.ofreshResourceFill.critical{background:#c94444}
+.ofreshResourceStatus{padding:10px 0 2px;font-size:11px}
+.ofreshResourceHealthy{color:#16846e;font-weight:700}
+.ofreshResourceAlert{display:block;font-size:11px;padding:8px 9px;border-radius:8px;background:#fff7e8;color:#93610b}
+.ofreshResourceAlert.upgrade{background:#fff0e4;color:#a65317}.ofreshResourceAlert.critical{background:#fff0f0;color:#b52f2f}
+.ofreshResourceRetry{margin-top:8px;border:1px solid #cbd9d4;background:#f7faf8;border-radius:7px;padding:6px 10px;color:#245e50;cursor:pointer;font-size:11px}
 .ofreshResourceNote{font-size:10px;color:#87938f;margin-top:10px;line-height:1.5}
 .ofreshResourceUsageLink{display:inline-block;margin-top:8px;color:#187e69;font-size:11px;font-weight:700;text-decoration:none}
 .ofreshResourceUsageLink:hover{text-decoration:underline}
@@ -1661,21 +1667,56 @@ function addAdminModuleBar(){
   app.insertBefore(bar,app.firstChild);
 }
 
+function formatOfreshBytes(bytes){
+  const n=Math.max(0,Number(bytes)||0);
+  if(n>=1024*1024*1024)return (n/(1024*1024*1024)).toFixed(2)+" GB";
+  if(n>=1024*1024)return (n/(1024*1024)).toFixed(2)+" MB";
+  if(n>=1024)return (n/1024).toFixed(1)+" KB";
+  return Math.round(n)+" B";
+}
+function ofreshResourceMetricHtml(label,used,limit){
+  const pct=limit>0?(used/limit)*100:0,shown=Math.min(100,Math.max(0,pct));
+  const state=pct>=95?"critical":pct>=85?"upgrade":pct>=70?"warning":"ok";
+  return `<div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>${label}</span><span>${formatOfreshBytes(used)} / ${formatOfreshBytes(limit)} · ${pct.toFixed(2)}%</span></div><div class="ofreshResourceTrack"><div class="ofreshResourceFill ${state}" style="width:${shown}%"></div></div></div>`;
+}
+async function refreshOfreshResourceUsage(){
+  const panel=document.querySelector("#ofreshResourceBackdrop .ofreshResourcePanel");
+  if(!panel)return;
+  const content=panel.querySelector(".ofreshResourceDynamic");
+  if(!content)return;
+  content.innerHTML='<div class="ofreshResourceNote">Se citesc valorile direct din Supabase...</div>';
+  try{
+    const result=await api({action:"resourceUsage"});
+    const u=result.usage||{};
+    const db=Number(u.databaseBytes||0),dbLimit=Number(u.databaseLimitBytes||0);
+    const storage=Number(u.storageBytes||0),storageLimit=Number(u.storageLimitBytes||0);
+    const values=[db/dbLimit*100,storage/storageLimit*100].filter(Number.isFinite);
+    const peak=Math.max(0,...values);
+    const status=peak>=95?'<strong class="ofreshResourceAlert critical">ALERTA CRITICA: resurse peste 95%</strong>':peak>=85?'<strong class="ofreshResourceAlert upgrade">Pregatiti trecerea la Supabase Pro (85%).</strong>':peak>=70?'<strong class="ofreshResourceAlert warning">Atentie: consumul a depasit 70%.</strong>':'<span class="ofreshResourceHealthy">Resurse in limite normale</span>';
+    const checked=u.checkedAt?new Date(u.checkedAt).toLocaleString("ro-RO"):"acum";
+    content.innerHTML=ofreshResourceMetricHtml("Database",db,dbLimit)+ofreshResourceMetricHtml("Storage fotografii",storage,storageLimit)+
+      '<div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Trafic Egress</span><span>Date indisponibile prin conexiunea curenta</span></div><div class="ofreshResourceNote">Nu afisam valori estimate. Pentru consumul oficial, deschide pagina Usage din Supabase.</div><a class="ofreshResourceUsageLink" href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener noreferrer">Deschide consumul oficial Supabase ↗</a></div>'+
+      '<div class="ofreshResourceStatus">'+status+'</div><div class="ofreshResourceNote">Fotografii in bucket: '+Number(u.photoCount||0)+' · Ultima actualizare: '+checked+'. Actualizare automata la fiecare 60 secunde cat timp panoul este deschis.</div>';
+  }catch(error){
+    content.innerHTML='<div class="ofreshResourceAlert warning">Nu am putut actualiza consumul: '+String(error?.message||error)+'</div><button type="button" class="ofreshResourceRetry" onclick="refreshOfreshResourceUsage()">Incearca din nou</button>';
+  }
+}
 function toggleOfreshResourcePanel(force){
   const existing=document.getElementById("ofreshResourceBackdrop");
-  if(existing){if(force===true)return;existing.remove();return;}
+  if(existing){if(force===true)return;existing.remove();if(window.ofreshResourceRefreshTimer){clearInterval(window.ofreshResourceRefreshTimer);window.ofreshResourceRefreshTimer=null;}return;}
   if(force===false)return;
   const root=document.createElement("div");
   root.id="ofreshResourceBackdrop";root.className="ofreshResourceBackdrop";
-  root.innerHTML=`<section class="ofreshResourcePanel" role="dialog" aria-label="Monitorizare resurse Supabase">
+  root.innerHTML=`<section class="ofreshResourcePanel" role="dialog" aria-modal="true" aria-label="Monitorizare resurse Supabase">
     <div class="ofreshResourceHead"><strong>Monitorizare Supabase</strong><button class="ofreshResourceClose" type="button" aria-label="Inchide" onclick="toggleOfreshResourcePanel(false)">×</button></div>
-    <div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Database</span><span>22,0 MB / 500 MB · 4,4%</span></div><div class="ofreshResourceTrack"><div class="ofreshResourceFill" style="width:4.4%"></div></div></div>
-    <div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Storage fotografii</span><span>0,72 MB / 1 GB · 0,07%</span></div><div class="ofreshResourceTrack"><div class="ofreshResourceFill" style="width:0.07%"></div></div></div>
-    <div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Trafic Egress</span><span>Verificare in Supabase</span></div><div class="ofreshResourceNote">Traficul total nu este expus de endpoint-ul aplicatiei. Nu afisam o estimare ca si cum ar fi consumul real.</div><a class="ofreshResourceUsageLink" href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener noreferrer">Deschide consumul oficial Supabase ↗</a></div>
-    <div class="ofreshResourceNote">Valori Database si Storage: ultima citire verificata la 02.12.2026; nu sunt inca actualizate automat. Pragurile de alerta raman 70% / 85% / 95%. La 85% vom afisa recomandarea de upgrade, fara upgrade automat si fara blocarea tehnicienilor.</div>
+    <div class="ofreshResourceDynamic"><div class="ofreshResourceNote">Se citesc valorile direct din Supabase...</div></div>
+    <div class="ofreshResourceNote">Praguri configurate: 70% avertizare · 85% recomandare Pro · 95% critic. Nu se face upgrade automat si accesul tehnicienilor nu este blocat.</div>
   </section>`;
-  root.addEventListener("click",e=>{if(e.target===root)root.remove();});
+  root.addEventListener("click",e=>{if(e.target===root)toggleOfreshResourcePanel(false);});
   document.body.appendChild(root);
+  refreshOfreshResourceUsage();
+  if(window.ofreshResourceRefreshTimer)clearInterval(window.ofreshResourceRefreshTimer);
+  window.ofreshResourceRefreshTimer=setInterval(()=>{if(document.getElementById("ofreshResourceBackdrop"))refreshOfreshResourceUsage();else{clearInterval(window.ofreshResourceRefreshTimer);window.ofreshResourceRefreshTimer=null;}},60000);
 }
 
 function render(){
