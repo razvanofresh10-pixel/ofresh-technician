@@ -4782,28 +4782,26 @@ async function loginAdministrator(){
   const adminLoginStarted=performance.now();
   window.__ofreshAdminLoginBusy=true;
   try{
-  const email=String(document.getElementById("f_adminTelefon")?.value||"").trim().toLowerCase();
-  const pin=String(document.getElementById("f_adminPin")?.value||"").trim();
-  if(!email||!pin)return msg("Completeaza adresa de e-mail si parola.",false);
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return msg("Introdu o adresa de e-mail valida.",false);
-  const isActive=x=>{const st=String(x?.Status||x?.status||"Activ").trim().toLowerCase();return st!=="inactiv"&&st!=="inactive"};
-  const matchesAdmin=x=>!!x&&isActive(x)&&userIsAdmin(x)&&String(x.Email||x.email||"").trim().toLowerCase()===email&&userPin(x)===pin;
-  const openAdmin=(u)=>{const shellStarted=performance.now();cancelAdminDashboardRefresh();adminSession=u;commercialSession=null;techSession=null;db={Locatii:[],Clienti:[],Aparate:[],Interventii:[],Filtre:[],Stoc:[],Tehnicieni:[],Utilizatori:[]};ofreshLoadedSheets.clear();restoreCachedData(u);closeModal();enterAdminCleanMode();current="dashboard";render();console.info('[OFRESH PERF]',{phase:'admin-shell-rendered-from-cache',durationMs:Math.round(performance.now()-shellStarted),totalSinceLoginMs:Math.round(performance.now()-adminLoginStarted)});/* Dashboard-ul se actualizeaza doar daca administratorul ramane pe Dashboard; navigarea spre un modul anuleaza timerul si nu asteapta cererea Dashboard. */scheduleAdminDashboardRefresh(650);};
-  try{
-    // Daca utilizatorii sunt in curs de preincalzire, asteptam cache-ul server-side
-    // pentru ca autentificarea sa nu repete o citire lenta din Google Sheets.
-    await warmAdminLoginCache();
-    const r=await api({action:"loginUser",email:email,user:email,username:email,pin:pin});
-    if(r&&r.success&&r.user){if(!userIsAdmin(r.user))throw new Error("Contul nu are acces Administrator.");console.info('[OFRESH PERF]',{phase:'admin-auth-success',totalMs:Math.round(performance.now()-adminLoginStarted)});openAdmin(r.user);return;}
-    throw new Error(r?.error||"E-mailul sau parola este gresita.");
+    const email=String(document.getElementById("f_adminTelefon")?.value||"").trim().toLowerCase();
+    const password=String(document.getElementById("f_adminPin")?.value||"");
+    if(!email||!password)return msg("Completeaza adresa de e-mail si parola.",false);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return msg("Introdu o adresa de e-mail valida.",false);
+    const auth=await ofreshSupabaseSignIn(email,password);
+    const result=await ofreshSupabaseApi("whoami",{},"administrator");
+    const profile=result.profile||{};
+    const user={Email:auth.user?.email||email,email:auth.user?.email||email,Rol:profile.rol||"",rol:profile.rol||"",Nume:profile.nume||auth.user?.user_metadata?.nume||email,nume:profile.nume||auth.user?.user_metadata?.nume||email,Status:profile.activ===false?"Inactiv":"Activ",Drepturi:profile.drepturi||{},drepturi:profile.drepturi||{},_supabaseUserId:auth.user?.id||result.user?.id||""};
+    if(!userIsAdmin(user))throw new Error("Contul nu are acces Administrator in OFRESH.");
+    cancelAdminDashboardRefresh();
+    adminSession=user;commercialSession=null;techSession=null;
+    db={Locatii:[],Clienti:[],Aparate:[],Interventii:[],Filtre:[],Stoc:[],Tehnicieni:[],Utilizatori:[]};
+    ofreshLoadedSheets.clear();
+    closeModal();enterAdminCleanMode();current="dashboard";render();
+    console.info("[OFRESH AUTH]",{provider:"Supabase",role:user.Rol,totalMs:Math.round(performance.now()-adminLoginStarted)});
+    msg("Autentificare Supabase reusita. Datele modulelor se conecteaza in continuare.",true);
   }catch(e){
-    // Cache fallback permits login only when a matching active administrator exists locally.
-    const localUser=(db.Utilizatori||[]).find(matchesAdmin);
-    if(localUser){openAdmin(localUser);return;}
-    console.info('[OFRESH PERF]',{phase:'admin-auth-failed',totalMs:Math.round(performance.now()-adminLoginStarted),error:String(e?.message||e)});
-    msg(e.message||"E-mailul sau parola este gresita.",false);return;
-  }
-  } finally { window.__ofreshAdminLoginBusy=false; }
+    console.warn("[OFRESH AUTH] Administrator login failed:",e);
+    msg(e.message||"Nu am putut valida accesul Administrator.",false);
+  }finally{window.__ofreshAdminLoginBusy=false;}
 }
 
 const publicParams=new URLSearchParams(location.search);
