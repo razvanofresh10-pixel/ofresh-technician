@@ -1299,11 +1299,18 @@ function openTechLogin(){
     if(!phone||!pin){if(error){error.textContent="Completeaza telefonul si PIN-ul.";error.style.display="block";}window.__ofreshFilerLoginBusy=false;return;}
     submitButton.disabled=true;submitButton.textContent="Se verifica...";
     try{
-      const r=await api({action:"loginFiler",telefon:phone,pin:pin});
-      if(!r||r.success!==true)throw new Error(r?.error||"Nu am putut valida contul Filer.");
+      if(!ofreshSupabase)throw new Error("Modulul de autentificare Supabase nu s-a incarcat. Reincarca pagina.");
+      const normalizedPhone=phone.startsWith("+")?phone:(phone.startsWith("0")?"+4"+phone:"+40"+phone);
+      const auth=await api({action:"mobileLogin",phone:normalizedPhone,pin:pin});
+      if(!auth||!auth.success||!auth.token)throw new Error(auth?.error||"Nu am putut valida contul Filer.");
+      const profile=auth.profile||{};
+      if(String(profile.rol||"").toLowerCase()!=="filer")throw new Error("Contul nu are rol Filer in Supabase.");
+      ofreshSetSession({access_token:auth.token},"filer");
+      filerSession={id:profile.id||"",name:profile.nume||"Filer",phone:profile.telefon||normalizedPhone,zones:profile.zone_aparate_acces||[],equipmentTypes:profile.tip_echipament_acces||[]};
+      techSession=null;commercialSession=null;adminSession=null;
+      const r=await api({action:"filerData"});
       if(!Array.isArray(r.locations))throw new Error("Autentificarea a reusit, dar lista de clienti nu a fost returnata.");
-      filerSession={id:r.user?.["ID Utilizator"]||"",name:r.user?.Nume||"Filer",phone:phone,pin:pin,zones:r.allowedZones||[],equipmentTypes:r.allowedEquipmentTypes||[]};
-      techSession=null;commercialSession=null;adminSession=null;filerState=r;
+      filerState=r;
       filerView="home";filerSelectedLocationKey="";filerSelectedMachineRow=0;filerSearchTerm="";
       document.getElementById("techLoginScreen")?.remove();document.body.classList.remove("techLoginActive");
       filerApplyDedicatedShell();showFilerCurrentView();
@@ -2369,7 +2376,7 @@ async function exportCommercialEspressoWorkbook(){
     msg('Exportul interventiilor espressoarelor a fost generat, cu fotografii ca linkuri clicabile.');
   }catch(e){msg(e?.message||'Nu am putut genera exportul interventiilor espressoarelor.',false);}
 }
-function logoutCommercial(){commercialSession=null;commercialAuthPin="";commercialDataLoading=false;commercialDb={Aparate:[],Filtre:[],Interventii:[],Clienti:[],Locatii:[],InterventiiLoaded:false};commercialCounty="";searchTerm="";showAccessPage()}
+function logoutCommercial(){commercialSession=null;commercialAuthPin="";ofreshClearSession();commercialDataLoading=false;commercialDb={Aparate:[],Filtre:[],Interventii:[],Clienti:[],Locatii:[],InterventiiLoaded:false};commercialCounty="";searchTerm="";showAccessPage()}
 function commercialActiveMachineRows(){
   return (commercialDb.Aparate||[]).filter(machineIsActiveForTechnician).map(m=>({...m}));
 }
