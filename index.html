@@ -1322,12 +1322,12 @@ async function loginTechnician(){
   if(!phone||!pin){showTechError("Completeaza telefonul si PIN-ul.");return false;}
   if(err)err.style.display="none";
   try{
-    const r=await api({action:"login",telefon:phone,pin:pin});
-    if(!r||!r.success)throw new Error(r?.error||"Telefonul sau PIN-ul este gresit.");
-    const t=r.technician||r.user||{};
-    const matchedLocal=getTechnicians().find(x=>String(technicianPhone(x)).replace(/\D/g,"")===phone.replace(/\D/g,""));
-    const resolvedName=t.nume||t.Nume||t["Nume tehnician"]||t.name||t.fullName||t["Nume complet"]||t["Nume si prenume"]|| (matchedLocal?technicianName(matchedLocal):"");
-    techSession={id:t.id||t["ID Tehnician"]||t["ID Utilizator"]||"",name:String(resolvedName||"").trim(),phone:t.telefon||t.Telefon||phone};
+    if(!ofreshSupabase)throw new Error("Modulul de autentificare Supabase nu s-a incarcat. Reincarca pagina.");
+    const normalizedPhone=phone.startsWith("+")?phone:(phone.startsWith("0")?"+4"+phone:"+40"+phone);
+    const r=await api({action:"mobileLogin",phone:normalizedPhone,pin:pin});
+    if(!r||!r.success||!r.token)throw new Error(r?.error||"Telefonul sau PIN-ul este gresit.");
+    const t=r.profile||{};ofreshSetSession({access_token:r.token},String(t.rol||"tehnician"));
+    techSession={id:t.id||"",name:String(t.nume||"").trim(),phone:t.telefon||normalizedPhone};
     try{localStorage.setItem("ofresh_tech_session",JSON.stringify(techSession));}catch(e){}
     techView="home";
     technicianDataLoading=true;
@@ -1343,7 +1343,7 @@ async function loginTechnician(){
 function logoutTechnician(){
   techView="home";
   techSession=null;
-  try{localStorage.removeItem("ofresh_tech_session");}catch(e){}
+  try{localStorage.removeItem("ofresh_tech_session");}catch(e){}\n  ofreshClearSession();
   if(adminSession){current="dashboard";enterAdminCleanMode();render();load(true);return;}
   showAccessPage();
 }
@@ -2189,16 +2189,20 @@ async function loginCommercial(){
   if(!email||!pin)return msg("Completeaza adresa de email si PIN-ul.",false);
   window.__ofreshCommercialLoginBusy=true;
   try{
-    const r=await api({action:"commercialLogin",email:email,pin:pin});
-    if(!r||!r.success)throw new Error(r?.error||"Emailul sau PIN-ul este gresit.");
-    commercialSession=r.user||{Email:email,Rol:"comercial"};commercialAuthPin=pin;
+    if(!ofreshSupabase)throw new Error("Modulul de autentificare Supabase nu s-a incarcat. Reincarca pagina.");
+    const {data,error}=await ofreshSupabase.auth.signInWithPassword({email,password:pin});
+    if(error||!data?.session)throw new Error(error?.message||"Autentificare Comercial esuata.");
+    ofreshSetSession(data.session,"comercial");
+    const who=await api({action:"whoami"});const p=who.profile||{};
+    if(String(p.rol||"").toLowerCase()!=="comercial"){await ofreshSupabase.auth.signOut();ofreshClearSession();throw new Error("Contul nu are rol Comercial in Supabase.");}
+    commercialSession={...p,id:p.id,Email:p.email||email,Nume:p.nume||"",Rol:p.rol};commercialAuthPin="";
     commercialDb={Aparate:[],Filtre:[],Interventii:[],Clienti:[],Locatii:[],InterventiiLoaded:false};
     commercialEspressoHistory=[];commercialEspressoHistoryLoaded=false;commercialEspressoLoading=false;
     commercialDataLoading=true;
     closeModal();commercialTab='aparate';commercialActiveButton='aparate';commercialCounty='';commercialPageNum=1;searchTerm='';commercialPage();
     document.getElementById("pageTitle").textContent="Comercial";document.getElementById("crumb").textContent="Comercial";
     // Datele portofoliului se incarca dupa afisarea interfetei, fara sa tina utilizatorul pe login.
-    api({action:"commercialData",email:email,pin:pin}).then(data=>{
+    api({action:"commercialData"}).then(data=>{
       if(!data||!data.success)throw new Error(data?.error||"Nu am putut incarca datele Comerciale.");
       commercialDb={Aparate:Array.isArray(data.data?.Aparate)?data.data.Aparate:[],Filtre:Array.isArray(data.data?.Filtre)?data.data.Filtre:[],Interventii:Array.isArray(data.data?.Interventii)?data.data.Interventii:[],Clienti:Array.isArray(data.data?.Clienti)?data.data.Clienti:[],Locatii:Array.isArray(data.data?.Locatii)?data.data.Locatii:[],InterventiiLoaded:!!data.data?.InterventiiLoaded};
       commercialDataLoading=false;
@@ -2242,7 +2246,7 @@ async function ensureCommercialHistory(){
   if(!email||!pin) { msg("Nu am putut valida sesiunea Comercial. Iesi si autentifica-te din nou.",false); return false; }
   window.__ofreshCommercialHistoryPromise=(async()=>{
     try{
-      let r=await api({action:"commercialHistory",email,pin});
+      let r=await api({action:"commercialHistory"});
       if(r && r.success){
         commercialDb.Interventii=Array.isArray(r.data?.Interventii)?r.data.Interventii:[];
         commercialDb.InterventiiLoaded=true;
@@ -4753,7 +4757,7 @@ function openAdminLogin(){
   warmAdminLoginCache();
   modal("Acces Administrator",`<div>
     ${inputField("Adresa de e-mail","adminTelefon","","email")}
-    ${inputField("Parola (PIN-ul existent)","adminPin","","password")}
+    ${inputField("Parola contului","adminPin","","password")}
     <div style="margin-top:10px;text-align:right"><button type="button" class="linkButton" onclick="window.openPinRecovery && window.openPinRecovery('admin');return false;" style="appearance:none;border:0;background:transparent;padding:2px 0;color:#557b78;font:500 12px/1.4 Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;display:inline-block;">Am uitat PIN-ul</button></div>
   </div>`,`Intra in Administrator`,`loginAdministrator()`);
   setTimeout(()=>document.getElementById("f_adminTelefon")?.focus(),50);
@@ -4771,19 +4775,15 @@ async function loginAdministrator(){
   const matchesAdmin=x=>!!x&&isActive(x)&&userIsAdmin(x)&&String(x.Email||x.email||"").trim().toLowerCase()===email&&userPin(x)===pin;
   const openAdmin=(u)=>{const shellStarted=performance.now();cancelAdminDashboardRefresh();adminSession=u;commercialSession=null;techSession=null;db={Locatii:[],Clienti:[],Aparate:[],Interventii:[],Filtre:[],Stoc:[],Tehnicieni:[],Utilizatori:[]};ofreshLoadedSheets.clear();restoreCachedData(u);closeModal();enterAdminCleanMode();current="dashboard";render();console.info('[OFRESH PERF]',{phase:'admin-shell-rendered-from-cache',durationMs:Math.round(performance.now()-shellStarted),totalSinceLoginMs:Math.round(performance.now()-adminLoginStarted)});/* Dashboard-ul se actualizeaza doar daca administratorul ramane pe Dashboard; navigarea spre un modul anuleaza timerul si nu asteapta cererea Dashboard. */scheduleAdminDashboardRefresh(650);};
   try{
-    // Daca utilizatorii sunt in curs de preincalzire, asteptam cache-ul server-side
-    // pentru ca autentificarea sa nu repete o citire lenta din Google Sheets.
-    await warmAdminLoginCache();
-    const r=await api({action:"loginUser",email:email,user:email,username:email,pin:pin});
-    if(r&&r.success&&r.user){if(!userIsAdmin(r.user))throw new Error("Contul nu are acces Administrator.");console.info('[OFRESH PERF]',{phase:'admin-auth-success',totalMs:Math.round(performance.now()-adminLoginStarted)});openAdmin(r.user);return;}
-    throw new Error(r?.error||"E-mailul sau parola este gresita.");
-  }catch(e){
-    // Cache fallback permits login only when a matching active administrator exists locally.
-    const localUser=(db.Utilizatori||[]).find(matchesAdmin);
-    if(localUser){openAdmin(localUser);return;}
-    console.info('[OFRESH PERF]',{phase:'admin-auth-failed',totalMs:Math.round(performance.now()-adminLoginStarted),error:String(e?.message||e)});
-    msg(e.message||"E-mailul sau parola este gresita.",false);return;
-  }
+    if(!ofreshSupabase)throw new Error("Modulul de autentificare Supabase nu s-a incarcat. Reincarca pagina.");
+    const {data,error}=await ofreshSupabase.auth.signInWithPassword({email,password:pin});
+    if(error||!data?.session)throw new Error(error?.message||"Autentificare esuata.");
+    ofreshSetSession(data.session,"administrator");
+    const who=await api({action:"whoami"});const p=who.profile||{};
+    if(!["administrator","admin"].includes(String(p.rol||"").toLowerCase())){await ofreshSupabase.auth.signOut();ofreshClearSession();throw new Error("Contul nu are rol Administrator in Supabase.");}
+    const user={...p,id:p.id,Email:p.email||email,Nume:p.nume||"",Rol:p.rol,Status:p.activ===false?"Inactiv":"Activ"};
+    console.info("[OFRESH PERF]",{phase:"admin-auth-success",totalMs:Math.round(performance.now()-adminLoginStarted)});openAdmin(user);return;
+  }catch(e){ofreshClearSession();console.info("[OFRESH PERF]",{phase:"admin-auth-failed",totalMs:Math.round(performance.now()-adminLoginStarted),error:String(e?.message||e)});msg(e.message||"Autentificare Administrator esuata.",false);return;}
   } finally { window.__ofreshAdminLoginBusy=false; }
 }
 
