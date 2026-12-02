@@ -721,6 +721,9 @@ async function ofreshSupabaseApi(action,payload={},role){
   });
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.success===false)throw new Error(data.error||"Cererea catre Supabase a esuat.");
+  if(action!=="adminUsage" && ["add","update","delete","uploadPhoto","uploadPhotoChunk","finalizePhotoUpload","filerSaveVisit","filerUploadPhotoChunk","filerFinalizePhotoUpload","filerFinalizePhotoUploads","filerUpdateGps","filerUpdateLocation","filerUpdateMachine","saveGpsLocation","technicianUpdateMachine","technicianCompleteFilterChange"].includes(action) && document.getElementById("ofreshResourceBackdrop")){
+    clearTimeout(window.ofreshResourceUpdateTimer);window.ofreshResourceUpdateTimer=setTimeout(()=>refreshOfreshResourceUsage(),500);
+  }
   return data;
 }
 
@@ -1693,6 +1696,39 @@ function showOfreshWelcome(user){
  note.textContent="Bun venit, "+name;
  app.insertBefore(note,app.firstChild);
 }
+function formatOfreshBytes(bytes){const n=Math.max(0,Number(bytes)||0);if(n>=1073741824)return(n/1073741824).toFixed(2)+" GB";if(n>=1048576)return(n/1048576).toFixed(2)+" MB";if(n>=1024)return(n/1024).toFixed(1)+" KB";return Math.round(n)+" B";}
+function ofreshResourceMetricHtml(label,used,limit){const hasLimit=Number(limit)>0,pct=hasLimit?Number(used||0)/Number(limit)*100:null,shown=pct===null?0:Math.min(100,Math.max(0,pct)),state=pct===null?"ok":pct>=95?"critical":pct>=85?"upgrade":pct>=70?"warning":"ok",usage=pct===null?formatOfreshBytes(used)+" / limita indisponibila":formatOfreshBytes(used)+" / "+formatOfreshBytes(limit)+" · "+pct.toFixed(2)+"%";return '<div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>'+label+'</span><span>'+usage+'</span></div><div class="ofreshResourceTrack"><div class="ofreshResourceFill '+state+'" style="width:'+shown+'%"></div></div></div>';}
+async function refreshOfreshResourceUsage(){
+  const panel=document.querySelector("#ofreshResourceBackdrop .ofreshResourcePanel");if(!panel)return;
+  const content=panel.querySelector(".ofreshResourceDynamic");if(!content)return;
+  content.innerHTML='<div class="ofreshResourceNote">Se citesc valorile direct din Supabase...</div>';
+  try{
+    const result=await api({action:"adminUsage"}),u=result?.usage||{},limits=result?.limits||{};
+    const db=Number(u.database_bytes||0),dbLimit=Number(limits.database_bytes||0),storage=Number(u.storage_bytes||0),storageLimit=Number(limits.storage_bytes||0),values=[];
+    if(dbLimit>0)values.push(db/dbLimit*100);if(storageLimit>0)values.push(storage/storageLimit*100);
+    const peak=values.length?Math.max(...values):null;
+    const status=peak===null?'<strong class="ofreshResourceAlert">Nu sunt disponibile limitele pentru calculul procentelor.</strong>':peak>=95?'<strong class="ofreshResourceAlert critical">ALERTA CRITICA: resurse peste 95%</strong>':peak>=85?'<strong class="ofreshResourceAlert upgrade">Pregatiti trecerea la Supabase Pro (85%).</strong>':peak>=70?'<strong class="ofreshResourceAlert">Atentie: consumul a depasit 70%.</strong>':'<span class="ofreshResourceHealthy">Resurse in limite normale</span>';
+    const checked=u.measured_at?new Date(u.measured_at).toLocaleString("ro-RO"):"acum";
+    content.innerHTML=ofreshResourceMetricHtml("Database",db,dbLimit)+ofreshResourceMetricHtml("Storage total",storage,storageLimit)+'<div class="ofreshResourceMetric"><div class="ofreshResourceMetricTop"><span>Trafic Egress</span><span>Date indisponibile prin API-ul aplicatiei</span></div><div class="ofreshResourceNote">Nu afisam valori estimate. Consumul oficial de transfer se verifica in Usage la nivel de organizatie.</div><a class="ofreshResourceUsageLink" href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener noreferrer">Deschide consumul oficial Supabase ↗</a></div><div class="ofreshResourceStatus">'+status+'</div><div class="ofreshResourceNote">Ultima masurare: '+checked+'. Actualizare automata la 60 secunde si dupa operatiunile de salvare.</div><button type="button" class="ofreshResourceRetry" onclick="refreshOfreshResourceUsage()">Actualizeaza acum</button>';
+  }catch(error){const msg=String(error?.message||error).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));content.innerHTML='<div class="ofreshResourceAlert">Nu am putut actualiza consumul: '+msg+'</div><button type="button" class="ofreshResourceRetry" onclick="refreshOfreshResourceUsage()">Incearca din nou</button>';}
+}
+function toggleOfreshResourcePanel(force){
+  const existing=document.getElementById("ofreshResourceBackdrop");
+  if(existing){if(force===true)return;existing.remove();if(window.ofreshResourceRefreshTimer){clearInterval(window.ofreshResourceRefreshTimer);window.ofreshResourceRefreshTimer=null;}return;}
+  if(force===false)return;
+  const root=document.createElement("div");root.id="ofreshResourceBackdrop";root.className="ofreshResourceBackdrop";
+  root.innerHTML='<section class="ofreshResourcePanel" role="dialog" aria-modal="true" aria-label="Monitorizare resurse Supabase"><div class="ofreshResourceHead"><strong>Monitorizare Supabase</strong><button class="ofreshResourceClose" type="button" aria-label="Inchide" onclick="toggleOfreshResourcePanel(false)">×</button></div><div class="ofreshResourceDynamic"><div class="ofreshResourceNote">Se citesc valorile direct din Supabase...</div></div><div class="ofreshResourceNote">Praguri configurate: 70% avertizare · 85% recomandare Pro · 95% critic. Upgrade-ul nu se face automat si accesul tehnicienilor nu este blocat.</div></section>';
+  root.addEventListener("click",e=>{if(e.target===root)toggleOfreshResourcePanel(false);});document.body.appendChild(root);refreshOfreshResourceUsage();
+  if(window.ofreshResourceRefreshTimer)clearInterval(window.ofreshResourceRefreshTimer);
+  window.ofreshResourceRefreshTimer=setInterval(()=>{if(document.getElementById("ofreshResourceBackdrop"))refreshOfreshResourceUsage();else{clearInterval(window.ofreshResourceRefreshTimer);window.ofreshResourceRefreshTimer=null;}},60000);
+}
+function addOfreshResourceIndicator(){
+  const host=document.querySelector(".dashHeroRightFinal");if(!host||host.querySelector(".ofreshResourceIndicator"))return;
+  const b=document.createElement("button");b.type="button";b.className="ofreshResourceIndicator";b.setAttribute("aria-label","Monitorizare resurse Supabase");
+  b.innerHTML='<span class="ofreshResourceDot"></span><span class="ofreshResourceLabel">Resurse</span>';b.addEventListener("click",()=>toggleOfreshResourcePanel());
+  const bell=host.querySelector(".dashBellFinal");host.insertBefore(b,bell||null);
+}
+
 function render(){
   const ofreshRenderStarted=performance.now();
   document.body.classList.remove("ofreshAccess");
@@ -1700,7 +1736,7 @@ function render(){
   if(filerSession){document.body.classList.add("ofreshFilerMode");showFilerCurrentView();return}
   if(techSession){showTechnicianHome();return}
   if(commercialSession){commercialPage();return}
-  if(adminSession&&current==="dashboard"){nav();dashboard();showOfreshWelcome(adminSession);return}
+  if(adminSession&&current==="dashboard"){nav();dashboard();addOfreshResourceIndicator();showOfreshWelcome(adminSession);return}
   nav();
   const pageFn={dashboard:dashboard,clienti:clientsPage,aparate:machinesPage,interventii:interventionsPage,interventiiEspresso:espressoInterventionsPage,filtre:filtersPage,stoc:stockPage,tehnicieni:techniciansPage,rapoarte:reportsPage,utilizatori:usersPage,comercial:openCommercialFromAdmin,setari:settingsPage}[current]||dashboard;
   pageFn();
@@ -5107,4 +5143,9 @@ body.ofreshAccess .accessVisualFinal::before, body.ofreshAccess .accessVisualFin
 #app .ofreshInterventionsTable th:nth-child(10){width:8%}
 #app .ofreshInterventionsTable td:nth-child(10) a{display:inline-block;margin:0 0 3px;white-space:normal}
 @media(max-width:1100px){#app .ofreshInterventionsTable th,#app .ofreshInterventionsTable td{font-size:10px!important;padding:6px 4px!important}}
+.ofreshResourceBackdrop{position:fixed;inset:0;background:rgba(20,35,31,.12);z-index:19000;display:flex;justify-content:flex-end;align-items:flex-start;padding:76px 16px;box-sizing:border-box}.ofreshResourcePanel{box-sizing:border-box;width:min(360px,calc(100vw - 32px));max-width:100%;background:#fff;border:1px solid #dce5e2;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.16);padding:15px;color:#20312e}
+.ofreshResourceHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.ofreshResourceHead strong{font-size:14px}.ofreshResourceClose{border:0;background:#f2f6f4;border-radius:8px;width:30px;height:30px;font-size:20px;cursor:pointer;color:#52635d}
+.ofreshResourceMetric{margin:12px 0}.ofreshResourceMetricTop{display:flex;justify-content:space-between;gap:10px;font-size:11px;font-weight:700;color:#42534d}.ofreshResourceMetricTop span:last-child{text-align:right;font-variant-numeric:tabular-nums}.ofreshResourceTrack{height:8px;background:#edf2ef;border-radius:99px;overflow:hidden;margin-top:7px}.ofreshResourceFill{height:100%;border-radius:99px;background:#20977f;min-width:0}.ofreshResourceFill.warning{background:#d99a2b}.ofreshResourceFill.upgrade{background:#d97732}.ofreshResourceFill.critical{background:#c74343}
+.ofreshResourceHealthy{color:#16846e;font-weight:700;font-size:11px}.ofreshResourceAlert{display:block;font-size:11px;padding:8px 9px;border-radius:8px;background:#fff7e8;color:#93610b}.ofreshResourceAlert.upgrade{background:#fff0e4;color:#a65317}.ofreshResourceAlert.critical{background:#fff0f0;color:#b52f2f}.ofreshResourceRetry{margin-top:8px;border:1px solid #cbd9d4;background:#f7faf8;border-radius:7px;padding:7px 10px;color:#245e50;cursor:pointer;font-size:11px}.ofreshResourceNote{font-size:10px;color:#87938f;margin-top:10px;line-height:1.5}.ofreshResourceUsageLink{display:inline-block;margin-top:8px;color:#187e69;font-size:11px;font-weight:700;text-decoration:none}.ofreshResourceUsageLink:hover{text-decoration:underline}
+@media(max-width:700px){.ofreshResourceIndicator{font-size:0;padding:8px}.ofreshResourceIndicator .ofreshResourceLabel{display:none}.ofreshResourceBackdrop{padding:65px 12px}}
 </style>
