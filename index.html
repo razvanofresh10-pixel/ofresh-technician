@@ -1679,7 +1679,6 @@ function ofreshResourceColor(level){
 }
 let ofreshResourceRefreshDebounce=null;
 function queueOfreshResourceRefresh(){
-  if(!document.getElementById("ofreshResourcePanel"))return;
   if(ofreshResourceRefreshDebounce)clearTimeout(ofreshResourceRefreshDebounce);
   ofreshResourceRefreshDebounce=setTimeout(()=>{
     ofreshResourceRefreshDebounce=null;
@@ -1687,8 +1686,6 @@ function queueOfreshResourceRefresh(){
   },900);
 }
 async function loadOfreshResourceUsage(){
-  const panel=document.getElementById("ofreshResourcePanel");
-  if(!panel)return;
   const note=document.getElementById("ofreshResourceNote");
   try{
     const headers={"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY};
