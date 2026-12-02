@@ -699,16 +699,7 @@ function clearSearch(){searchTerm="";document.getElementById("globalSearch").val
 function msg(t,ok=true){const e=document.getElementById("message");e.textContent=t;e.className="message "+(ok?"ok":"err");setTimeout(()=>{e.className="message"},3600)}
 let ofreshAdminLoginWarmPromise=null;
 let ofreshAdminLoginWarmAt=0;
-function warmAdminLoginCache(){
-  if(ofreshAdminLoginWarmPromise) return ofreshAdminLoginWarmPromise;
-  // Cache-ul serverului expira in 120s; il consideram pregatit 90s.
-  if(ofreshAdminLoginWarmAt && Date.now()-ofreshAdminLoginWarmAt<90000) return Promise.resolve({success:true,cached:true});
-  ofreshAdminLoginWarmPromise=api({action:'warmAdminLoginCache'})
-    .then(r=>{if(!r||r.success!==true)throw new Error(r?.error||'Nu am putut pregati autentificarea.');ofreshAdminLoginWarmAt=Date.now();console.info('[OFRESH PERF]',{phase:'admin-login-cache-ready',serverMs:r.__ofreshServerMs??r.elapsedMs??null,cached:!!r.cached});return r;})
-    .catch(e=>{console.warn('[OFRESH] Admin login cache warm-up skipped:',e);return null;})
-    .finally(()=>{ofreshAdminLoginWarmPromise=null;});
-  return ofreshAdminLoginWarmPromise;
-}
+function warmAdminLoginCache(){return Promise.resolve({success:true,disabled:true});}
 
 const OFRESH_SUPABASE_URL="https://zlbgxeaasctnfmjsrvql.supabase.co";
 const OFRESH_SUPABASE_KEY="sb_publishable_a02U8Z2mHoP80mvDATdHHg_8PxojMYb";
@@ -1350,7 +1341,8 @@ async function loginTechnician(){
 function logoutTechnician(){
   techView="home";
   techSession=null;
-  try{localStorage.removeItem("ofresh_tech_session");}catch(e){}\n  ofreshClearSession();
+  try{localStorage.removeItem("ofresh_tech_session");}catch(e){}
+  ofreshClearSession();
   if(adminSession){current="dashboard";enterAdminCleanMode();render();load(true);return;}
   showAccessPage();
 }
@@ -3927,11 +3919,17 @@ function openFilerLogin(){
     const submitButton=document.getElementById('filerLoginSubmit');
     if(submitButton){submitButton.disabled=true;submitButton.textContent='Se verifica...';}
     try{
-      const r=await api({action:'loginFiler',telefon:phone,pin:pin});
-      if(!r||r.success!==true)throw new Error(r?.error||'Nu am putut valida contul Filer.');
-      if(!Array.isArray(r.locations))throw new Error('Autentificarea a reusit, dar lista de clienti nu a fost returnata.');
-      filerSession={id:r.user?.['ID Utilizator']||'',name:r.user?.Nume||'Filer',phone:phone,pin:pin,zones:r.allowedZones||[],equipmentTypes:r.allowedEquipmentTypes||[]};
+      if(!ofreshSupabase)throw new Error("Modulul de autentificare Supabase nu s-a incarcat. Reincarca pagina.");
+      const normalizedPhone=phone.startsWith("+")?phone:(phone.startsWith("0")?"+4"+phone:"+40"+phone);
+      const auth=await api({action:"mobileLogin",phone:normalizedPhone,pin:pin});
+      if(!auth||!auth.success||!auth.token)throw new Error(auth?.error||"Nu am putut valida contul Filer.");
+      const profile=auth.profile||{};
+      if(String(profile.rol||"").toLowerCase()!=="filer")throw new Error("Contul nu are rol Filer in Supabase.");
+      ofreshSetSession({access_token:auth.token},"filer");
+      filerSession={id:profile.id||"",name:profile.nume||"Filer",phone:profile.telefon||normalizedPhone,zones:profile.zone_aparate_acces||[],equipmentTypes:profile.tip_echipament_acces||[]};
       techSession=null;commercialSession=null;adminSession=null;
+      const r=await api({action:"filerData"});
+      if(!Array.isArray(r.locations))throw new Error("Autentificarea a reusit, dar lista de clienti nu a fost returnata.");
       filerState=r;
       filerView='home';filerSelectedLocationKey='';filerSelectedMachineRow=0;filerSearchTerm='';
       document.getElementById('filerLoginScreen')?.remove();
