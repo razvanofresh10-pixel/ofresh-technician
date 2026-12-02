@@ -2276,8 +2276,7 @@ async function openCommercialHistory(){
 }
 function commercialHasEspressoAccess(){
   if(adminSession)return true; // Administratorul poate previzualiza toate modulele Comercial.
-  const raw=String(commercialSession?.Drepturi||commercialSession?.drepturi||"");
-  return raw.split(/[,;|]/).map(x=>x.trim().toLowerCase()).includes("service espressoare");
+  return userRights(commercialSession).some(x=>x.trim().toLowerCase()==="service espressoare"||x.trim().toLowerCase()==="espressoare");
 }
 async function ensureCommercialEspressoHistory(){
   if(commercialEspressoHistoryLoaded)return true;
@@ -2600,7 +2599,7 @@ function userPhone(x){return x?.Telefon||x?.telefon||""}
 function userPin(x){return String(x?.PIN||x?.pin||"")}
 function userRole(x){return String(x?.Rol||x?.rol||"").trim().toLowerCase()}
 function userStatus(x){return x?.Status||x?.status||"Activ"}
-function userRights(x){const raw=x?.Drepturi||x?.drepturi||"";return String(raw).split(/[,;|]/).map(v=>v.trim()).filter(Boolean)}
+function userRights(x){const raw=x?.Drepturi??x?.drepturi??"";if(Array.isArray(raw))return raw.map(v=>String(v).trim()).filter(Boolean);if(raw&&typeof raw==="object"){const known=userRightsList();return Object.entries(raw).filter(([,enabled])=>enabled===true).map(([key])=>{const match=known.find(([id,label])=>id.toLowerCase()===key.toLowerCase()||label.toLowerCase()===key.toLowerCase());if(match)return match[0];if(key.toLowerCase()==="espressoare")return "Service Espressoare";return key;});}return String(raw).split(/[,;|]/).map(v=>v.trim()).filter(Boolean)}
 function userIsAdmin(x){return userRole(x)==="administrator"||userRole(x)==="admin"}
 function roleDefaultRights(role){
   const r=String(role||"").trim().toLowerCase();
