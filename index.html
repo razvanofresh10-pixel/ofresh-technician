@@ -771,7 +771,7 @@ async function api(params){
   });
 }
 function apiPost(params){
-  if(adminSession && !commercialSession && !techSession && !filerSession)return api(params);
+  if((adminSession && !commercialSession && !techSession && !filerSession)||ofreshMobileSessionToken)return api(params);
   return new Promise((resolve,reject)=>{
     const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');
     const frameName='ofresh_post_'+nonce;
