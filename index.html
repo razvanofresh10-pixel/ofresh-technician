@@ -2913,7 +2913,7 @@ function machineClientOptions(selectedId=""){
   const selected=clients.find(c=>String(c.id)===String(selectedId));
   const selectedName=selected?selected.name:"";
   window.__ofreshMachineClientOptions=clients;
-  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selectedName)}" autocomplete="off" placeholder="Scrie primele litere ale clientului..." aria-autocomplete="list" aria-controls="f_clientSuggestions"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(selectedId||"")}"><small style="display:block;margin-top:5px;color:#6b7c78"></small></label>`;
+  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selectedName)}" autocomplete="off" readonly aria-readonly="true"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(selectedId||"")}"></label>`;
 }
 async function saveMachine(old){
   const existing=(db.Aparate||[]).find(x=>String(machineId(x)).trim()===String(old||"").trim())||{};
