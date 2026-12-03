@@ -2873,10 +2873,20 @@ function machineProducerOptions(selected="",equipment="Apa",model=""){
   return all;
 }
 function clientIdForMachine(r={}){
-  const direct=r["ID Client"]||r.idClient||r["ID Locatie"]||r.idLocatie||"";
-  if(direct && (db.Clienti||[]).some(c=>String(clientId(c))===String(direct))) return String(direct);
-  const name=machineClient(r).trim().toLowerCase();
-  const found=(db.Clienti||[]).find(c=>clientName(c).trim().toLowerCase()===name);
+  const clients=Array.isArray(db.Clienti)?db.Clienti:[];
+  const locations=Array.isArray(db.Locatii)?db.Locatii:[];
+  const findClient=id=>clients.find(c=>String(clientId(c))===String(id||""));
+  // In Supabase, aparatul points to locatie_id, iar locatia points to client_id.
+  const directClient=r["ID Client"]||r.idClient||r.client_id||r.clientId||"";
+  const directMatch=findClient(directClient);
+  if(directMatch)return String(clientId(directMatch));
+  const locationId=r.locatie_id||r.locatieId||r["ID Locatie"]||r.idLocatie||"";
+  const location=locations.find(l=>String(l.id||l["ID Locatie"]||l.idLocatie||"")===String(locationId));
+  const linkedClientId=location?.client_id||location?.clientId||location?.["ID Client"]||"";
+  const linkedClient=findClient(linkedClientId);
+  if(linkedClient)return String(clientId(linkedClient));
+  const name=String(machineClient(r)||r.client_nume||r.clientName||"").trim().toLocaleLowerCase("ro-RO");
+  const found=clients.find(c=>String(clientName(c)||c.nume||"").trim().toLocaleLowerCase("ro-RO")===name);
   return found?String(clientId(found)):"";
 }
 function machineClientOptions(selectedId=""){
@@ -2889,7 +2899,7 @@ function machineClientOptions(selectedId=""){
   for(const c of source){
     const name=String(clientName(c)||c.Client||c.client||c["Nume locatie"]||c["Nume client"]||"").trim();
     if(!name)continue;
-    const id=String(c["ID Locatie"]||c["ID Client"]||c.id||"").trim();
+    const id=String(c.client_id||c.clientId||c["ID Client"]||c["ID Locatie"]||c.id||"").trim();
     const city=String(c.Oras||c.oras||"").trim(), county=String(c.Judet||c.judet||"").trim();
     const address=String(c.Adresa||c.adresa||"").trim(), zone=String(c.Zona||c.zona||"").trim();
     const place=[city,county,address,zone].filter(Boolean).join(" · ");
