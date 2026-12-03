@@ -3813,42 +3813,39 @@ function ofreshInterventionWorksheet(rows){
     for(const name of names){const found=keys.find(k=>String(k).trim().toLowerCase()===String(name).trim().toLowerCase());if(found&&row[found]!==undefined&&row[found]!==null&&row[found]!=="")return row[found];}
     return "";
   };
-  const prepared=(rows||[]).map(row=>({
-    row,
-    photos:ofreshPhotoUrls(row),
-    values:{
-      "Data/Ora interventie":get(row,["Data/Ora interventie","Data ora interventie","Data si ora interventie","Timestamp interventie","Data","data"]),
-      "Client":get(row,["Client","client","Nume client","Locatie","Locație"]),
-      "Aparat":get(row,["Aparat","aparat","Echipament","Model aparat","Tip aparat","Cod OFRESH"]),
-      "Filler":get(row,["Filler","filler","Filer","filer","Nume filler","Nume filer","Tehnician","tehnician","Nume tehnician"]),
-      "Tip interventie":get(row,["Tip interventie","Tip intervenție","tipInterventie"]),
-      "Operatiuni efectuate":get(row,["Operatiuni efectuate","Operatiuni","Operațiuni efectuate","operatiuniEfectuate"]),
-      "De facturat":get(row,["De facturat","deFacturat","Solicitare client","SolicitareClient"])
-    }
-  }));
-  const maxPhotos=Math.max(0,...prepared.map(x=>x.photos.length));
-  const extraPhotoCount=Math.max(0,maxPhotos-2);
+  const prepared=(rows||[]).map(row=>({row,photos:ofreshPhotoUrls(row),values:{
+    "Data/Ora interventie":get(row,["Data/Ora interventie","Data ora interventie","Data si ora interventie","Timestamp interventie","Data","data"]),
+    "Client":get(row,["Client","client","Nume client","Locatie","Locație"]),
+    "Aparat":get(row,["Aparat","aparat","Echipament","Model aparat","Tip aparat","Cod OFRESH"]),
+    "Filler":get(row,["Filler","filler","Filer","filer","Nume filler","Nume filer","Tehnician","tehnician","Nume tehnician"]),
+    "Tip interventie":get(row,["Tip interventie","Tip intervenție","tipInterventie"]),
+    "Operatiuni efectuate":get(row,["Operatiuni efectuate","Operatiuni","Operațiuni efectuate","operatiuniEfectuate"]),
+    "De facturat":get(row,["De facturat","deFacturat","Solicitare client","SolicitareClient"])
+  }}));
+  const maxRegular=Math.max(0,...prepared.map(x=>x.photos.filter(p=>!String(p.categorie||"").toLowerCase().includes("aviz")).length));
+  const maxAviz=Math.max(0,...prepared.map(x=>x.photos.filter(p=>String(p.categorie||"").toLowerCase().includes("aviz")).length));
+  const photoColumns=["Poze","Poza aviz",...Array.from({length:Math.max(0,maxRegular-1)},(_,i)=>"Poze suplimentare "+(i+2)),...Array.from({length:Math.max(0,maxAviz-1)},(_,i)=>"Poze aviz suplimentare "+(i+2))];
+  const photoKeys=[];
   const output=prepared.map(item=>{
-    const out={...item.values,"Poze":"","Poza aviz":""};
-    item.photos.forEach((photo,i)=>{
+    const out={...item.values};
+    photoColumns.forEach(k=>out[k]="");
+    let regular=0,aviz=0;const keys=[];
+    item.photos.forEach(photo=>{
       const isAviz=String(photo.categorie||"").toLowerCase().includes("aviz");
-      const key=isAviz?"Poza aviz":(!out.Poze?"Poze":(i===0?"Poze":"Poza suplimentara "+(i+1)));
-      if(!out[key])out[key]=isAviz?"Deschide aviz":"Deschide poza";
-      else if(key.startsWith("Poza suplimentara"))out[key]="Deschide poza";
+      const key=isAviz?(++aviz===1?"Poza aviz":"Poze aviz suplimentare "+aviz):(++regular===1?"Poze":"Poze suplimentare "+regular);
+      out[key]=isAviz?"Deschide aviz":"Deschide poza";keys.push(key);
     });
+    photoKeys.push(keys);
     return out;
   });
   const ws=XLSX.utils.json_to_sheet(output);
   const headers=Object.keys(output[0]||{});
   prepared.forEach((item,r)=>item.photos.forEach((photo,i)=>{
-    const isAviz=String(photo.categorie||"").toLowerCase().includes("aviz");
-    let key=isAviz?"Poza aviz":(i===0?"Poze":"Poza suplimentara "+(i+1));
-    if(!headers.includes(key)&&!isAviz)key="Poze";
-    const c=headers.indexOf(key);if(c<0)return;
+    const c=headers.indexOf(photoKeys[r][i]);if(c<0)return;
     const cell=ws[XLSX.utils.encode_cell({r:r+1,c})];
-    if(cell&&!cell.l)cell.l={Target:photo.url,Tooltip:isAviz?"Deschide poza aviz in Google Drive":"Deschide fotografia in Google Drive"};
+    if(cell)cell.l={Target:photo.url,Tooltip:String(photo.categorie||"").toLowerCase().includes("aviz")?"Deschide poza aviz in Google Drive":"Deschide fotografia in Google Drive"};
   }));
-  ws["!cols"]=[{wch:22},{wch:30},{wch:34},{wch:24},{wch:22},{wch:55},{wch:14},{wch:20},{wch:20},...Array(extraPhotoCount).fill({wch:22})];
+  ws["!cols"]=[{wch:22},{wch:30},{wch:34},{wch:24},{wch:22},{wch:55},{wch:14},...photoColumns.map(()=>({wch:20}))];
   return ws;
 }
 async function exportSheet(sheet,filename){try{
