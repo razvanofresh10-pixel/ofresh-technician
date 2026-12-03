@@ -5413,4 +5413,122 @@ body.ofreshAccess .accessVisualFinal::before, body.ofreshAccess .accessVisualFin
 #app .ofreshInterventionsTable th:nth-child(10){width:8%}
 #app .ofreshInterventionsTable td:nth-child(10) a{display:inline-block;margin:0 0 3px;white-space:normal}
 @media(max-width:1100px){#app .ofreshInterventionsTable th,#app .ofreshInterventionsTable td{font-size:10px!important;padding:6px 4px!important}}
+
+/* OFRESH: responsive intervention modal for iPhone/Android */
+@media (max-width: 768px) {
+  #modalRoot .modalBackdrop {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  #modalRoot .modal {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px) !important;
+    margin: 0 auto !important;
+    overflow: hidden !important;
+    border-radius: 14px !important;
+  }
+  #modalRoot .modalHeader {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    padding: 11px 13px !important;
+    gap: 8px !important;
+  }
+  #modalRoot .modalBrand {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+  }
+  #modalRoot .modalLogo {
+    width: clamp(76px, 22vw, 100px) !important;
+    max-width: 30% !important;
+    flex: 0 1 auto !important;
+  }
+  #modalRoot .modalHeader h2 {
+    min-width: 0 !important;
+    font-size: clamp(14px, 3.8vw, 17px) !important;
+    line-height: 1.2 !important;
+    overflow-wrap: anywhere !important;
+  }
+  #modalRoot .closeButton {
+    flex: 0 0 32px !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    padding: 0 !important;
+  }
+  #modalRoot .modalBody {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 13px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+  }
+  #modalRoot .modalBody > *,
+  #modalRoot .modalBody .grid,
+  #modalRoot .modalBody .formGrid,
+  #modalRoot .modalBody .field {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  #modalRoot .modalBody .grid,
+  #modalRoot .modalBody .formGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #modalRoot .modalBody input,
+  #modalRoot .modalBody select,
+  #modalRoot .modalBody textarea,
+  #modalRoot .modalBody button {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  #modalRoot .modalBody input,
+  #modalRoot .modalBody select,
+  #modalRoot .modalBody textarea {
+    width: 100% !important;
+  }
+  #modalRoot .modalFooter {
+    position: relative !important;
+    flex: 0 0 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 8px !important;
+    padding: 10px 13px calc(10px + env(safe-area-inset-bottom)) !important;
+    background: #fff !important;
+    border-top: 1px solid #e2e8e6 !important;
+  }
+  #modalRoot .modalFooter button {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 46px !important;
+    flex: 0 0 auto !important;
+    white-space: normal !important;
+    margin: 0 !important;
+  }
+  #modalRoot #interventionSaveFeedback {
+    flex: 0 0 auto !important;
+    margin: 0 13px 8px !important;
+  }
+}
+@media (max-width: 380px) {
+  #modalRoot .modalHeader { padding: 9px 10px !important; }
+  #modalRoot .modalBody { padding: 10px !important; }
+  #modalRoot .modalFooter { padding-left: 10px !important; padding-right: 10px !important; }
+}
 </style>
