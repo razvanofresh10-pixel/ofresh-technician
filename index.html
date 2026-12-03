@@ -3755,23 +3755,34 @@ async function exportAllClients(){
       if(!map.has(key))map.set(key,{...c});
       else {const old=map.get(key);["ID Client","ID Locatie","Adresa","Zona","Oras","Judet","Telefon","Email","Persoana contact","Status","Latitudine","Longitudine"].forEach(k=>{if(!old[k]&&c[k])old[k]=c[k]});}
     });
-    const rows=[...map.values()].map((c,i)=>({
-      "ID Client":c["ID Client"]||c["ID Locatie"]||c.id||("CLI-"+String(i+1).padStart(4,"0")),
-      "Client":clientName(c),
-      "Adresa":c.Adresa||c.adresa||"",
-      "Zona":c.Zona||c.zona||"",
-      "Oras":c.Oras||c.oras||"",
-      "Judet":c.Judet||c.judet||"",
-      "Persoana contact":c["Persoana contact"]||c.contact||"",
-      "Telefon":c.Telefon||c.telefon||"",
-      "Email":c.Email||c.email||"",
-      "Status":c.Status||c.status||"Activ",
-      "Numar aparate":(db.Aparate||[]).filter(m=>String(machineClient(m)||"").trim().toLowerCase()===String(clientName(c)||"").trim().toLowerCase()).length
-    }));
+    const machines=Array.isArray(db.Aparate)?db.Aparate:[];
+    const rows=[...map.values()].map((c,i)=>{
+      const nameKey=norm(clientName(c)).toLowerCase().replace(/\s+/g," ");
+      const idKey=norm(c["ID Client"]||c["ID Locatie"]||c.id);
+      const linked=machines.filter(m=>{
+        const machineClientId=norm(m["ID Client"]||m.idClient||m["ID Locatie"]||m.idLocatie);
+        const machineClientName=norm(machineClient(m)).toLowerCase().replace(/\s+/g," ");
+        return (idKey&&machineClientId===idKey)||machineClientName===nameKey;
+      });
+      const codes=[...new Set(linked.map(m=>norm(m["Cod OFRESH"]||m.codOfresh||m.Cod||"")).filter(Boolean))];
+      return {
+        "Cod OFRESH":codes.join(", "),
+        "Client":clientName(c),
+        "Adresa":c.Adresa||c.adresa||"",
+        "Zona":c.Zona||c.zona||"",
+        "Oras":c.Oras||c.oras||"",
+        "Judet":c.Judet||c.judet||"",
+        "Persoana contact":c["Persoana contact"]||c.contact||"",
+        "Telefon":c.Telefon||c.telefon||"",
+        "Email":c.Email||c.email||"",
+        "Status":c.Status||c.status||"Activ",
+        "Numar aparate":linked.length
+      };
+    });
     if(!rows.length){msg("Nu exista clienti de exportat.",false);return;}
     const ws=XLSX.utils.json_to_sheet(rows); ofreshStyleWorksheetHeader(ws); const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,"Clienti");
-    ws["!cols"]=[{wch:16},{wch:32},{wch:40},{wch:22},{wch:22},{wch:22},{wch:24},{wch:18},{wch:30},{wch:14},{wch:14}];
+    ws["!cols"]=[{wch:28},{wch:32},{wch:40},{wch:22},{wch:22},{wch:22},{wch:24},{wch:18},{wch:30},{wch:14},{wch:14}];
     XLSX.writeFile(wb,"OFRESH_Clienti.xlsx");
   }catch(e){msg("Exportul clientilor nu a putut fi generat. Verifica conexiunea la internet.",false)}
 }
