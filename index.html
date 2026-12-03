@@ -3560,9 +3560,26 @@ async function uploadInterventionPhotoFile(file,meta,index){
   return result;
 }
 
+function showInterventionSaveFeedback(message,success=false){
+  const footer=document.querySelector("#modalRoot .modalFooter");
+  if(!footer)return;
+  let box=document.getElementById("interventionSaveFeedback");
+  if(!box){
+    box=document.createElement("div");
+    box.id="interventionSaveFeedback";
+    box.setAttribute("role","status");
+    box.style.cssText="margin:0 14px 10px;padding:12px 14px;border-radius:10px;font-size:14px;line-height:1.45;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere";
+    footer.parentNode.insertBefore(box,footer);
+  }
+  box.textContent=message;
+  box.style.background=success?"#e8f7ef":"#fff0ef";
+  box.style.color=success?"#126b4f":"#a12b24";
+  box.style.border="1px solid "+(success?"#a8ddc4":"#f0b8b3");
+}
 async function saveIntervention(){
   const saveBtn=document.getElementById("modalSaveBtn");
   if(saveBtn){saveBtn.disabled=true;saveBtn.textContent="Se salveaza...";}
+  showInterventionSaveFeedback("Se salveaza interventia...");
   msg("Se salveaza interventia...",true);
   try{
     const sel=document.getElementById("f_aparatId");
@@ -3650,7 +3667,10 @@ async function saveIntervention(){
     if(techSession)showTechnicianHome();
     msg("Interventia si toate fotografiile au fost salvate.",true);
   }catch(e){
-    msg((e&&e.message)||"Nu am putut salva interventia sau fotografia.",false);
+    const errorMessage=(e&&e.message)||"Nu am putut salva interventia sau fotografia.";
+    console.error("[OFRESH INTERVENTION SAVE]",e);
+    showInterventionSaveFeedback(errorMessage,false);
+    msg(errorMessage,false);
   }finally{
     // Daca fereastra este inca deschisa, utilizatorul poate corecta/reincerca.
     if(saveBtn && document.getElementById("modalSaveBtn")){
