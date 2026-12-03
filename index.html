@@ -3560,7 +3560,7 @@ async function saveIntervention(){
     if(!pending || pending.formKey!==[selectedMachineId,clientId(selectedClient),v("data"),apparatusCategory,interventionType].join("|")){
       const interventionId=uid("INT");
       const photos=Array.isArray(window.__ofreshInterventionPhotos)?window.__ofreshInterventionPhotos.slice(0,5):[];
-      const rec={"ID Interventie":interventionId,"ID Aparat":String(m["ID Aparat"]||m.idAparat||m.id||m.ID||m["ID Purificator"]||machineId(m)||"").trim(),"Aparat":machineLabel(m),"ID Client":clientId(selectedClient),"Client":selectedClientName,"Locatie":selectedClientName,"Data":v("data"),"Tehnician":technician,"Categorie aparat":apparatusCategory,"Tip interventie":interventionType,"Operatiuni efectuate":ops.join(", "),"Tip filtru":tip,"Urmator schimb":interventionType==="Schimbare filtru"?next:"","Urmatoarea interventie":nextIntervention,"De facturat":bill?"DA":"NU",SolicitareClient:bill,deFacturat:bill,motivFacturare:bill?"Solicitare client":"",Observatii:v("obs")};
+      const rec={"ID Interventie":interventionId,"ID Aparat":String(m["ID Aparat"]||m.idAparat||m.id||m.ID||m["ID Purificator"]||machineId(m)||"").trim(),"Aparat":machineLabel(m),"ID Client":clientId(selectedClient),"Client":selectedClientName,"Locatie":selectedClientName,"Data":v("data"),"Data/Ora interventie":new Date().toISOString(),"Filler":technician,"Tehnician":technician,"Categorie aparat":apparatusCategory,"Tip interventie":interventionType,"Operatiuni efectuate":ops.join(", "),"Tip filtru":tip,"Urmator schimb":interventionType==="Schimbare filtru"?next:"","Urmatoarea interventie":nextIntervention,"De facturat":bill?"DA":"NU",SolicitareClient:bill,deFacturat:bill,motivFacturare:bill?"Solicitare client":"",Observatii:v("obs")};
       pending={formKey:[selectedMachineId,clientId(selectedClient),v("data"),apparatusCategory,interventionType].join("|"),interventionId,rec,photos,photoIndex:0,interventionSaved:false,stockUpdated:false,filterUpdated:false};
       window.__ofreshPendingIntervention=pending;
     }
@@ -3806,7 +3806,7 @@ function ofreshPhotoUrls(row){
   return found;
 }
 function ofreshInterventionWorksheet(rows){
-  // Export standardizat: o singura coloana pentru data/ora si fara campuri tehnice duplicate.
+  // Export operational: pastreaza doar coloanele cerute si linkurile catre poze/avize.
   const get=(row,names)=>{
     const keys=Object.keys(row||{});
     for(const name of names){if(Object.prototype.hasOwnProperty.call(row,name)&&row[name]!==undefined&&row[name]!==null&&row[name]!=="")return row[name];}
@@ -3820,32 +3820,35 @@ function ofreshInterventionWorksheet(rows){
       "Data/Ora interventie":get(row,["Data/Ora interventie","Data ora interventie","Data si ora interventie","Timestamp interventie","Data","data"]),
       "Client":get(row,["Client","client","Nume client","Locatie","Locație"]),
       "Aparat":get(row,["Aparat","aparat","Echipament","Model aparat","Tip aparat","Cod OFRESH"]),
-      "Tehnician":get(row,["Tehnician","tehnician","Nume tehnician"]),
+      "Filler":get(row,["Filler","filler","Filer","filer","Nume filler","Nume filer","Tehnician","tehnician","Nume tehnician"]),
       "Tip interventie":get(row,["Tip interventie","Tip intervenție","tipInterventie"]),
       "Operatiuni efectuate":get(row,["Operatiuni efectuate","Operatiuni","Operațiuni efectuate","operatiuniEfectuate"]),
-      "Urmatoarea interventie":get(row,["Urmatoarea interventie","Următoarea intervenție","Data urmatoarei interventii","Data următoarei intervenții"]),
-      "De facturat":get(row,["De facturat","deFacturat","Solicitare client","SolicitareClient"]),
-      "Motiv facturare":get(row,["Motiv facturare","Motiv facturării","motivFacturare"]),
-      "Categorie aparat":get(row,["Categorie aparat","Categorie","categorieAparat"])
+      "De facturat":get(row,["De facturat","deFacturat","Solicitare client","SolicitareClient"])
     }
   }));
   const maxPhotos=Math.max(0,...prepared.map(x=>x.photos.length));
+  const extraPhotoCount=Math.max(0,maxPhotos-2);
   const output=prepared.map(item=>{
-    const out={...item.values};
-    for(let i=0;i<maxPhotos;i++){
-      const photo=item.photos[i];
-      out["Fotografie "+(i+1)]=photo?(String(photo.categorie||"").toLowerCase().includes("aviz")?"Deschide aviz":"Deschide poza"):"";
-    }
+    const out={...item.values,"Poze":"","Poza aviz":""};
+    item.photos.forEach((photo,i)=>{
+      const isAviz=String(photo.categorie||"").toLowerCase().includes("aviz");
+      const key=isAviz?"Poza aviz":(!out.Poze?"Poze":(i===0?"Poze":"Poza suplimentara "+(i+1)));
+      if(!out[key])out[key]=isAviz?"Deschide aviz":"Deschide poza";
+      else if(key.startsWith("Poza suplimentara"))out[key]="Deschide poza";
+    });
     return out;
   });
   const ws=XLSX.utils.json_to_sheet(output);
   const headers=Object.keys(output[0]||{});
   prepared.forEach((item,r)=>item.photos.forEach((photo,i)=>{
-    const c=headers.indexOf("Fotografie "+(i+1));if(c<0)return;
+    const isAviz=String(photo.categorie||"").toLowerCase().includes("aviz");
+    let key=isAviz?"Poza aviz":(i===0?"Poze":"Poza suplimentara "+(i+1));
+    if(!headers.includes(key)&&!isAviz)key="Poze";
+    const c=headers.indexOf(key);if(c<0)return;
     const cell=ws[XLSX.utils.encode_cell({r:r+1,c})];
-    if(cell)cell.l={Target:photo.url,Tooltip:String(photo.categorie||"").toLowerCase().includes("aviz")?"Deschide aviz in Google Drive":"Deschide poza in Google Drive"};
+    if(cell&&!cell.l)cell.l={Target:photo.url,Tooltip:isAviz?"Deschide poza aviz in Google Drive":"Deschide fotografia in Google Drive"};
   }));
-  ws["!cols"]=[{wch:22},{wch:30},{wch:34},{wch:24},{wch:22},{wch:55},{wch:22},{wch:14},{wch:28},{wch:22},...Array(maxPhotos).fill({wch:20})];
+  ws["!cols"]=[{wch:22},{wch:30},{wch:34},{wch:24},{wch:22},{wch:55},{wch:14},{wch:20},{wch:20},...Array(extraPhotoCount).fill({wch:22})];
   return ws;
 }
 async function exportSheet(sheet,filename){try{
