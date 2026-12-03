@@ -2897,7 +2897,8 @@ function machineClientOptions(selectedId=""){
   const source=[...(Array.isArray(db.Clienti)?db.Clienti:[]),...(Array.isArray(db.Locatii)?db.Locatii:[]),...buildClientsFromMachines(db.Aparate||[])];
   const map=new Map();
   for(const c of source){
-    const name=String(clientName(c)||c.Client||c.client||c["Nume locatie"]||c["Nume client"]||"").trim();
+    const nameRaw=String(clientName(c)||c.Client||c.client||c["Nume locatie"]||c["Nume client"]||"").trim();
+    const name=nameRaw.split(/\\s+[—–]\\s+/)[0].trim();
     if(!name)continue;
     const id=String(c.client_id||c.clientId||c["ID Client"]||c["ID Locatie"]||c.id||"").trim();
     const city=String(c.Oras||c.oras||"").trim(), county=String(c.Judet||c.judet||"").trim();
