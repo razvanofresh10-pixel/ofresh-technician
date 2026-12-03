@@ -3850,6 +3850,18 @@ async function exportSheet(sheet,filename){try{
     await ensureAdminSheetList(["Interventii Espressoare","Poze Interventii Espressoare"]);
     sourceRows=db["Interventii Espressoare"]||[];photoSheet=db["Poze Interventii Espressoare"]||[];
     rows=ofreshAddPhotoDetails(sourceRows,photoSheet);
+  }else if(sheet==="Filtre"){
+    // Imbogatim exportul cu clientul si seria aparatului asociat fiecarui filtru.
+    // Nu modificam datele din Supabase; coloanele sunt calculate doar pentru Excel.
+    await ensureAdminSheetList(["Aparate","Clienti","Locatii"]);
+    sourceRows=Array.isArray(db.Filtre)?db.Filtre:[];
+    const machines=Array.isArray(db.Aparate)?db.Aparate:[];
+    const machineIndex=new Map(machines.map(m=>[String(machineId(m)),m]));
+    rows=sourceRows.map(f=>{
+      const linkedMachine=machineIndex.get(String(f["ID Aparat"]||f.idAparat||""));
+      const linkedClient=linkedMachine?machineClient(linkedMachine):clientNameById(f["ID Locatie"]||f.idLocatie||"");
+      return {...f,"Client":linkedClient||"","Serie Aparat":linkedMachine?(linkedMachine["Serie Aparat"]||linkedMachine.Serie||linkedMachine.serie||linkedMachine.Serial||""):""};
+    });
   }else if(sheet==="Stoc"){
     // Exportul foloseste aceleasi totaluri agregate ca tabelul din aplicatie.
     sourceRows=stockGroups();
