@@ -3882,16 +3882,42 @@ async function exportSheet(sheet,filename){try{
       "Status":m.Status||m.status||"Activ"
     }));
   }else if(sheet==="Filtre"){
-    // Imbogatim exportul cu clientul si seria aparatului asociat fiecarui filtru.
-    // Nu modificam datele din Supabase; coloanele sunt calculate doar pentru Excel.
+    // Export operational curat: fara UUID-uri sau metadate de migrare.
+    // Asocierea se face intern prin ID Aparat, dar identificatorul nu este expus in Excel.
     await ensureAdminSheetList(["Aparate","Clienti","Locatii"]);
     sourceRows=Array.isArray(db.Filtre)?db.Filtre:[];
     const machines=Array.isArray(db.Aparate)?db.Aparate:[];
-    const machineIndex=new Map(machines.map(m=>[String(machineId(m)),m]));
+    const machineIndex=new Map();
+    machines.forEach(m=>{
+      const id=String(machineId(m)||"").trim();
+      if(id)machineIndex.set(id,m);
+      const altIds=[m["ID Aparat"],m.idAparat,m.id,m.ID,m["ID Purificator"],m.idPurificator,m["Cod OFRESH"],m.codOfresh,m["Serie Aparat"],m.Serie,m.serie,m.Serial,m.SerialNumber];
+      altIds.forEach(x=>{const key=String(x||"").trim();if(key&&!machineIndex.has(key))machineIndex.set(key,m);});
+    });
+    const getFilter=(f,names)=>{
+      for(const name of names){if(f[name]!==undefined&&f[name]!==null&&f[name]!=="")return f[name];}
+      const keys=Object.keys(f||{});
+      for(const name of names){const found=keys.find(k=>k.trim().toLowerCase()===name.trim().toLowerCase());if(found&&f[found]!==undefined&&f[found]!==null&&f[found]!=="")return f[found];}
+      return "";
+    };
     rows=sourceRows.map(f=>{
-      const linkedMachine=machineIndex.get(String(f["ID Aparat"]||f.idAparat||""));
-      const linkedClient=linkedMachine?machineClient(linkedMachine):clientNameById(f["ID Locatie"]||f.idLocatie||"");
-      return {...f,"Client":linkedClient||"","Serie Aparat":linkedMachine?(linkedMachine["Serie Aparat"]||linkedMachine.Serie||linkedMachine.serie||linkedMachine.Serial||""):""};
+      const linkedMachine=machineIndex.get(String(getFilter(f,["ID Aparat","idAparat","aparatId"])||"").trim());
+      const linkedClient=linkedMachine?machineClient(linkedMachine):clientNameById(getFilter(f,["ID Locatie","idLocatie","ID Client","idClient"]));
+      const model=linkedMachine?machineType(linkedMachine):"";
+      const serial=linkedMachine?(linkedMachine["Serie Aparat"]||linkedMachine.Serie||linkedMachine.serie||linkedMachine.Serial||linkedMachine.SerialNumber||""):"";
+      return {
+        "Client":linkedClient||"",
+        "Model aparat":model||"",
+        "Serie aparat":serial||"",
+        "Tip filtru":getFilter(f,["Tip filtru","tipFiltru","Tip Filtru"]),
+        "Data montare":getFilter(f,["Data montare","Data montarii","dataMontare","dataMontarii"]),
+        "Data schimbarii":getFilter(f,["Data schimbarii","Data schimbării","dataSchimbarii"]),
+        "Urmatoarea schimbare":getFilter(f,["Urmatoarea schimbare","Următoarea schimbare","Urmatoarea schimbare filtru"]),
+        "Data urmatoarei schimbari":getFilter(f,["Data urmatoarei schimbari","Data următoarei schimbări","scadenta","urmatorSchimb"]),
+        "Interval luni":getFilter(f,["Interval luni","intervalLuni"]),
+        "Status":getFilter(f,["Status","status"]),
+        "Observatii":getFilter(f,["Observatii","Observații","observatii"])
+      };
     });
   }else if(sheet==="Stoc"){
     // Exportul foloseste aceleasi totaluri agregate ca tabelul din aplicatie.
