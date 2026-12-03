@@ -2872,34 +2872,60 @@ function machineProducerOptions(selected="",equipment="Apa",model=""){
   if(selected && !all.some(x=>x.toLowerCase()===String(selected).toLowerCase())) all.unshift(String(selected));
   return all;
 }
+function ofreshMachineSourceValue(obj,keys){
+  for(const key of keys){const value=obj?.[key];if(value!==undefined&&value!==null&&String(value).trim()!=="")return String(value).trim();}
+  const source=obj?.source_data||obj?.sourceData||{};
+  for(const key of keys){const value=source?.[key];if(value!==undefined&&value!==null&&String(value).trim()!=="")return String(value).trim();}
+  const snapshot=source?.legacy_export_snapshot||source?.legacyExportSnapshot||{};
+  for(const key of keys){const value=snapshot?.[key];if(value!==undefined&&value!==null&&String(value).trim()!=="")return String(value).trim();}
+  return "";
+}
+function ofreshNormMachineLink(value){
+  return String(value||"").trim().toLocaleLowerCase("ro-RO").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\s+/g," ");
+}
 function clientIdForMachine(r={}){
   const locations=Array.isArray(db.Locatii)?db.Locatii:[];
-  const locationId=String(r.locatie_id||r.locatieId||r["ID Locatie"]||r.idLocatie||"").trim();
-  if(locationId && locations.some(l=>String(l.id||l["ID Locatie"]||"")===locationId)) return locationId;
-  const directClient=String(r["ID Client"]||r.idClient||r.client_id||r.clientId||"").trim();
+  const locationId=ofreshMachineSourceValue(r,["locatie_id","locatieId","ID Locatie","idLocatie"]);
+  const byId=locations.find(l=>String(l.id||l["ID Locatie"]||l.source_id||"")===locationId);
+  if(byId)return String(byId.id||byId["ID Locatie"]||"");
+  const directClient=ofreshMachineSourceValue(r,["ID Client","idClient","client_id","clientId"]);
   const linked=locations.find(l=>String(l.client_id||l.clientId||l["ID Client"]||"")===directClient);
-  if(linked) return String(linked.id||linked["ID Locatie"]||"");
-  const name=String(machineClient(r)||r.client_nume||r.clientName||"").trim().toLocaleLowerCase("ro-RO");
-  const found=locations.find(l=>String(l.Client||l.nume_client||l["Nume locatie"]||l.nume||"").trim().toLocaleLowerCase("ro-RO")===name);
+  if(linked)return String(linked.id||linked["ID Locatie"]||"");
+  const name=ofreshNormMachineLink(ofreshMachineSourceValue(r,["Client","client","Locatie","locatie","Nume locatie","client_nume","clientName"])||machineClient(r));
+  const address=ofreshNormMachineLink(ofreshMachineSourceValue(r,["Adresa","adresa"]));
+  const candidates=locations.filter(l=>{
+    const lname=ofreshNormMachineLink(ofreshMachineSourceValue(l,["Client","client","nume_client","Nume locatie","nume","client_sursa","locatie_sursa"]));
+    if(!name||lname!==name)return false;
+    const laddress=ofreshNormMachineLink(ofreshMachineSourceValue(l,["Adresa","adresa"]));
+    return !address||!laddress||address===laddress;
+  });
+  const found=candidates.length===1?candidates[0]:candidates.find(l=>ofreshNormMachineLink(l.Adresa||l.adresa)===address)||candidates[0];
   return found?String(found.id||found["ID Locatie"]||""):"";
 }
-function machineClientOptions(selectedId=""){
+function machineClientOptions(selectedId="",machine={}){
   // Aparatele se leaga de locatii (locatie_id), nu direct de clienti (client_id).
   const locations=Array.isArray(db.Locatii)?db.Locatii:[];
   const clients=Array.isArray(db.Clienti)?db.Clienti:[];
   const options=locations.map(l=>{
-    const locationId=String(l.id||l["ID Locatie"]||"").trim();
+    const locationId=String(l.id||l["ID Locatie"]||l.source_id||"").trim();
     const linkedClient=clients.find(c=>String(c.id||c["ID Client"]||"")===String(l.client_id||l["ID Client"]||""));
-    const name=String(l.Client||l.nume_client||linkedClient?.nume||linkedClient?.Client||l["Nume locatie"]||l.nume||"").trim();
+    const name=ofreshMachineSourceValue(l,["Client","client","nume_client","Nume locatie","nume","client_sursa","locatie_sursa"])||String(linkedClient?.nume||linkedClient?.Client||"").trim();
     if(!locationId||!name)return null;
-    const city=String(l.Oras||l.oras||"").trim(),county=String(l.Judet||l.judet||"").trim();
-    const address=String(l.Adresa||l.adresa||"").trim(),zone=String(l.Zona||l.zona||"").trim();
+    const city=ofreshMachineSourceValue(l,["Oras","oras"]),county=ofreshMachineSourceValue(l,["Judet","judet"]);
+    const address=ofreshMachineSourceValue(l,["Adresa","adresa"]),zone=ofreshMachineSourceValue(l,["Zona","zona","zona_sursa"]);
     const place=[city,county,address,zone].filter(Boolean).join(" · ");
     return {id:locationId,clientId:String(l.client_id||""),name,city,county,address,zone,place,display:name+(place?" — "+place:"")};
   }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,"ro")||a.city.localeCompare(b.city,"ro")||a.address.localeCompare(b.address,"ro"));
+  const machineName=ofreshNormMachineLink(ofreshMachineSourceValue(machine,["Client","client","Locatie","locatie","Nume locatie","client_nume","clientName"])||machineClient(machine));
+  const machineAddress=ofreshNormMachineLink(ofreshMachineSourceValue(machine,["Adresa","adresa"]));
+  let selected=options.find(c=>String(c.id)===String(selectedId));
+  if(!selected&&machineName){
+    const matches=options.filter(c=>ofreshNormMachineLink(c.name)===machineName&&(!machineAddress||!c.address||ofreshNormMachineLink(c.address)===machineAddress));
+    if(matches.length===1)selected=matches[0];
+  }
+  const resolvedId=selected?.id||selectedId||"";
   window.__ofreshMachineClientOptions=options;
-  const selected=options.find(c=>String(c.id)===String(selectedId));
-  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selected?selected.name:"")}" autocomplete="off" readonly aria-readonly="true"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(selectedId||"")}"></label>`;
+  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selected?selected.name:"")}" autocomplete="off" readonly aria-readonly="true"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(resolvedId)}"></label>`;
 }
 async function saveMachine(old){
   const existing=(db.Aparate||[]).find(x=>String(machineId(x)).trim()===String(old||"").trim())||{};
@@ -2929,7 +2955,7 @@ function openMachine(r={}){
     ${selectField("Tip Echipament","tipEchipament",equipment,["Apa","Esp"])}
     ${selectField("Tip aparat / Model","tipAparat",initialModel,machineTypeOptions(initialModel,equipment))}
     ${inputField("Serie aparat","serie",r["Serie Aparat"]||r.Serie||r.serie||"")}
-    ${machineClientOptions(selectedClient)}
+    ${machineClientOptions(selectedClient,r)}
     ${inputField("Adresa","adresa",r.Adresa||"")}
     ${inputField("Zona","zona",r.Zona||"")}
     ${selectField("Producator","prod",selectedProducer,machineProducerOptions(selectedProducer,equipment,selectedType))}
