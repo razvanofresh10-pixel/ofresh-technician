@@ -1150,6 +1150,9 @@ async function go(p){
     cancelAdminModuleWarmup();
   }
   const token=++ofreshNavigationToken;
+  // Tehnicienii se reincarca mereu din Supabase la intrarea in modul.
+  // Evita ca un cache local gol/vechi sa ascunda tehnicienii existenti.
+  if(adminSession && p==="tehnicieni") ofreshLoadedSheets.delete("Tehnicieni");
   if(adminSession) enterAdminCleanMode();
   document.getElementById("pageTitle").textContent=pages[p]||"";
   document.getElementById("crumb").textContent=pages[p]||"";
