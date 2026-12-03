@@ -3649,51 +3649,16 @@ async function deleteRecord(sheet,idValue){
   };
   try{
     if(sheet==="Clienti"){
-      const norm=v=>String(v==null?"":v).trim().toLocaleLowerCase("ro-RO").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
-      const candidates=[...(db.Clienti||[]),...(db.Locatii||[])];
-      let client=candidates.find(c=>String(c["ID Locatie"]||"")===String(idValue));
-      if(!client)client=candidates.find(c=>String(c["ID Client"]||c.id||"")===String(idValue));
-      if(!client)client=candidates.find(c=>String(clientId(c))===String(idValue));
-      if(!client)throw new Error("Nu am identificat clientul in datele incarcate. Reincarca aplicatia si incearca din nou.");
-      const name=norm(clientName(client));
-      if(!name)throw new Error("Clientul nu are nume. Nu am sters nimic.");
-      const city=norm(client.Oras||client.oras||"");
-      const county=norm(client.Judet||client.judet||"");
-      const address=norm(client.Adresa||client.adresa||"");
-      const associated=(db.Aparate||[]).filter(m=>{
-        const mid=String(m["ID Client"]||m.idClient||m["ID Locatie"]||m.idLocatie||"").trim();
-        if(mid && mid===String(idValue))return true;
-        if(norm(machineClient(m))!==name)return false;
-        const mc=norm(m.Oras||m.oras||"");
-        const mj=norm(m.Judet||m.judet||"");
-        const ma=norm(m.Adresa||m.adresa||"");
-        if(city&&mc&&city!==mc)return false;
-        if(county&&mj&&county!==mj)return false;
-        if(!city&&!county&&!mc&&!mj&&address&&ma&&address!==ma)return false;
-        return true;
-      });
-      const codes=[];
-      for(const m of associated){
-        const code=String(m["Cod OFRESH"]||m.codOfresh||"").trim();
-        if(!code)throw new Error("Nu am sters nimic: un aparat asociat nu are Cod OFRESH. Completeaza codul inainte de stergere.");
-        if(!codes.includes(code))codes.push(code);
-      }
-      const isVirtual=!!client._virtualFromMachines;
-      const locationField=client["ID Locatie"]!==undefined&&String(client["ID Locatie"]).trim()!==""?"ID Locatie":client["ID Client"]!==undefined&&String(client["ID Client"]).trim()!==""?"ID Client":client.id!==undefined&&String(client.id).trim()!==""?"id":"";
-      const locationValue=locationField?String(client[locationField]).trim():"";
-      const promptText="Stergi clientul "+clientName(client)+"?\n\nVor fi sterse "+codes.length+" aparate asociate. "+(isVirtual?"Clientul este generat din aparate si va disparea dupa stergerea acestora.":"Inregistrarea clientului va fi stearsa din Locatii.")+"\nIstoricul interventiilor si fotografiile vor fi pastrate.";
-      if(!confirm(promptText))return;
-      for(const code of codes)await apiDelete("Aparate","Cod OFRESH",code);
-      if(!isVirtual){
-        if(!locationField||!locationValue)throw new Error("Aparatele au fost sterse, dar nu am gasit ID-ul clientului din foaia Locatii. Verifica foaia Locatii inainte de o noua incercare.");
-        await apiDelete("Locatii",locationField,locationValue);
-      }
-      // Scoatem imediat clientul si aparatele asociate din memoria locala, apoi confirmam prin recitirea bazei.
-      db.Aparate=(db.Aparate||[]).filter(m=>!codes.includes(String(m["Cod OFRESH"]||m.codOfresh||"").trim()));
-      db.Locatii=(db.Locatii||[]).filter(c=>String(c["ID Locatie"]||c["ID Client"]||c.id||"")!==String(locationValue));
-      db.Clienti=(db.Clienti||[]).filter(c=>norm(clientName(c))!==name || (city&&norm(c.Oras||c.oras||"")&&norm(c.Oras||c.oras||"")!==city) || (county&&norm(c.Judet||c.judet||"")&&norm(c.Judet||c.judet||"")!==county));
-      saveCachedData();
-      msg("Clientul si aparatele asociate au fost sterse. Istoricul interventiilor si fotografiile au fost pastrate.");
+      const client=(db.Clienti||[]).find(c=>String(clientId(c))===String(idValue))
+        || (db.Locatii||[]).find(c=>String(clientId(c))===String(idValue));
+      const displayName=client?clientName(client):"clientul selectat";
+      const locationIds=new Set((db.Locatii||[]).filter(l=>String(l["ID Client"]||l.client_id||"")===String(idValue)).map(l=>String(l["ID Locatie"]||l.id||"")));
+      const machineCount=(db.Aparate||[]).filter(m=>locationIds.has(String(m["ID Locatie"]||m.locatie_id||""))).length;
+      if(!confirm("Stergi clientul "+displayName+"?\\n\\nVor fi sterse "+locationIds.size+" locatii si "+machineCount+" aparate asociate. Istoricul interventiilor si fotografiile vor fi pastrate, fara legatura cu aparatele sterse."))return;
+      const result=await api({action:"deleteClientCascade",clientId:String(idValue)});
+      if(!result||result.success!==true)throw new Error(result?.error||"Nu s-a confirmat stergerea clientului.");
+      ["Clienti","Locatii","Aparate","Filtre","Interventii","InterventiiEspressoare"].forEach(name=>ofreshLoadedSheets.delete(name));
+      msg("Clientul a fost sters impreuna cu "+Number(result.deletedMachines||0)+" aparate si "+Number(result.deletedLocations||0)+" locatii. Istoricul interventiilor si fotografiile au fost pastrate.");
       await load();
       return;
     }
