@@ -2925,7 +2925,7 @@ function machineClientOptions(selectedId="",machine={}){
   }
   const resolvedId=selected?.id||selectedId||"";
   window.__ofreshMachineClientOptions=options;
-  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selected?selected.name:"")}" autocomplete="off" readonly aria-readonly="true"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(resolvedId)}"></label>`;
+  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selected?selected.name:"")}" autocomplete="off" placeholder="Cauta client..." aria-autocomplete="list" aria-controls="f_clientSuggestions"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(resolvedId)}"></label>`;
 }
 async function saveMachine(old){
   const existing=(db.Aparate||[]).find(x=>String(machineId(x)).trim()===String(old||"").trim())||{};
@@ -2946,7 +2946,7 @@ async function saveMachine(old){
   }catch(e){if(btn){btn.disabled=false;btn.textContent="Salveaza";}msg(e.message||"Nu am putut salva aparatul in Supabase.",false);}
 }
 function openMachine(r={}){
-  const old=machineId(r), selectedClient=clientIdForMachine(r), selectedType=r["Tip aparat"]||r.Model||"", selectedProducer=r.Producator||r.producator||"";
+  const old=machineId(r), selectedClient=old?clientIdForMachine(r):"", selectedType=r["Tip aparat"]||r.Model||"", selectedProducer=r.Producator||r.producator||"";
   const equipment=ofreshEquipmentKey(r["Tip Echipament"]||r.tipEchipament||"Apa",selectedType);
   const validTypes=machineTypeOptions("",equipment);
   const initialModel=validTypes.some(x=>x.toLowerCase()===String(selectedType).toLowerCase())?selectedType:"";
@@ -2981,7 +2981,7 @@ function openMachine(r={}){
     if(!cs||!suggestionBox)return;
     const typed=normClientSearch(cs.value);
     if(hidden)hidden.value="";
-    if(!typed){suggestionBox.innerHTML="";suggestionBox.classList.add("hidden");return;}
+    if(!typed||typed.length<3){suggestionBox.innerHTML="";suggestionBox.classList.add("hidden");return;}
     const matches=clients.map(c=>({c,hay:normClientSearch([c.name,c.city,c.county,c.address,c.zone,c.display].join(" ")),
       name:normClientSearch(c.name)})).filter(x=>x.hay.includes(typed))
       .sort((a,b)=>(a.name.startsWith(typed)?0:1)-(b.name.startsWith(typed)?0:1)||a.c.name.localeCompare(b.c.name,"ro"))
@@ -2992,14 +2992,25 @@ function openMachine(r={}){
     [...suggestionBox.querySelectorAll("[data-client-index]")].forEach((button,i)=>button.addEventListener("click",()=>chooseClient(matches[i].c)));
   };
   if(cs){
-    // Clientul aparatului este doar informativ in editare; schimbarea lui se face
-    // exclusiv prin fluxul dedicat de administrare a clientilor/locatiilor.
-    cs.readOnly=true;
-    cs.setAttribute("aria-readonly","true");
-    cs.setAttribute("title","Clientul asociat aparatului nu poate fi schimbat din acest formular.");
-    cs.style.cursor="default";
-    cs.style.background="#f5f8f7";
-    if(suggestionBox)suggestionBox.remove();
+    if(old){
+      // La modificare pastram clientul deja asociat; afisam doar numele, fara adresa lipita.
+      cs.readOnly=true;
+      cs.setAttribute("aria-readonly","true");
+      cs.setAttribute("title","Clientul asociat aparatului este pastrat.");
+      cs.style.cursor="default";
+      cs.style.background="#f5f8f7";
+      if(suggestionBox)suggestionBox.remove();
+    }else{
+      // La adaugare, clientul se selecteaza explicit din lista cautata.
+      cs.readOnly=false;
+      cs.removeAttribute("aria-readonly");
+      cs.removeAttribute("title");
+      cs.value="";
+      if(hidden)hidden.value="";
+      cs.style.cursor="text";
+      cs.style.background="#fff";
+      cs.addEventListener("input",renderClientSuggestions);
+    }
   }
   const eqEl=document.getElementById("f_tipEchipament"), modelEl=document.getElementById("f_tipAparat"), prodEl=document.getElementById("f_prod");
   const refreshModels=(preserveModel=false)=>{
