@@ -2873,65 +2873,46 @@ function machineProducerOptions(selected="",equipment="Apa",model=""){
   return all;
 }
 function clientIdForMachine(r={}){
-  const clients=Array.isArray(db.Clienti)?db.Clienti:[];
   const locations=Array.isArray(db.Locatii)?db.Locatii:[];
-  const findClient=id=>clients.find(c=>String(clientId(c))===String(id||""));
-  // In Supabase, aparatul points to locatie_id, iar locatia points to client_id.
-  const directClient=r["ID Client"]||r.idClient||r.client_id||r.clientId||"";
-  const directMatch=findClient(directClient);
-  if(directMatch)return String(clientId(directMatch));
-  const locationId=r.locatie_id||r.locatieId||r["ID Locatie"]||r.idLocatie||"";
-  const location=locations.find(l=>String(l.id||l["ID Locatie"]||l.idLocatie||"")===String(locationId));
-  const linkedClientId=location?.client_id||location?.clientId||location?.["ID Client"]||"";
-  const linkedClient=findClient(linkedClientId);
-  if(linkedClient)return String(clientId(linkedClient));
+  const locationId=String(r.locatie_id||r.locatieId||r["ID Locatie"]||r.idLocatie||"").trim();
+  if(locationId && locations.some(l=>String(l.id||l["ID Locatie"]||"")===locationId)) return locationId;
+  const directClient=String(r["ID Client"]||r.idClient||r.client_id||r.clientId||"").trim();
+  const linked=locations.find(l=>String(l.client_id||l.clientId||l["ID Client"]||"")===directClient);
+  if(linked) return String(linked.id||linked["ID Locatie"]||"");
   const name=String(machineClient(r)||r.client_nume||r.clientName||"").trim().toLocaleLowerCase("ro-RO");
-  const found=clients.find(c=>String(clientName(c)||c.nume||"").trim().toLocaleLowerCase("ro-RO")===name);
-  return found?String(clientId(found)):"";
+  const found=locations.find(l=>String(l.Client||l.nume_client||l["Nume locatie"]||l.nume||"").trim().toLocaleLowerCase("ro-RO")===name);
+  return found?String(found.id||found["ID Locatie"]||""):"";
 }
 function machineClientOptions(selectedId=""){
-  return `<option value="">Selecteaza clientul</option>`+clientOptions(selectedId);
-}
-function machineClientOptions(selectedId=""){
-  // Cautare interactiva: potrivire dupa orice parte din nume, oras, judet sau adresa.
-  const source=[...(Array.isArray(db.Clienti)?db.Clienti:[]),...(Array.isArray(db.Locatii)?db.Locatii:[]),...buildClientsFromMachines(db.Aparate||[])];
-  const map=new Map();
-  for(const c of source){
-    const nameRaw=String(clientName(c)||c.Client||c.client||c["Nume locatie"]||c["Nume client"]||"").trim();
-    const name=nameRaw.split(/\\s+[—–]\\s+/)[0].trim();
-    if(!name)continue;
-    const id=String(c.client_id||c.clientId||c["ID Client"]||c["ID Locatie"]||c.id||"").trim();
-    const city=String(c.Oras||c.oras||"").trim(), county=String(c.Judet||c.judet||"").trim();
-    const address=String(c.Adresa||c.adresa||"").trim(), zone=String(c.Zona||c.zona||"").trim();
+  // Aparatele se leaga de locatii (locatie_id), nu direct de clienti (client_id).
+  const locations=Array.isArray(db.Locatii)?db.Locatii:[];
+  const clients=Array.isArray(db.Clienti)?db.Clienti:[];
+  const options=locations.map(l=>{
+    const locationId=String(l.id||l["ID Locatie"]||"").trim();
+    const linkedClient=clients.find(c=>String(c.id||c["ID Client"]||"")===String(l.client_id||l["ID Client"]||""));
+    const name=String(l.Client||l.nume_client||linkedClient?.nume||linkedClient?.Client||l["Nume locatie"]||l.nume||"").trim();
+    if(!locationId||!name)return null;
+    const city=String(l.Oras||l.oras||"").trim(),county=String(l.Judet||l.judet||"").trim();
+    const address=String(l.Adresa||l.adresa||"").trim(),zone=String(l.Zona||l.zona||"").trim();
     const place=[city,county,address,zone].filter(Boolean).join(" · ");
-    const display=name+(place?" — "+place:"");
-    const key=(name+"|"+city+"|"+county+"|"+address).toLocaleLowerCase("ro-RO");
-    if(!map.has(key))map.set(key,{id,name,city,county,address,zone,place,display});
-    else{const x=map.get(key);if(!x.id&&id)x.id=id;if(!x.place&&place){x.place=place;x.display=name+" — "+place;}}
-  }
-  const clients=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,"ro")||a.city.localeCompare(b.city,"ro")||a.address.localeCompare(b.address,"ro"));
-  const selected=clients.find(c=>String(c.id)===String(selectedId));
-  const selectedName=selected?selected.name:"";
-  window.__ofreshMachineClientOptions=clients;
-  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selectedName)}" autocomplete="off" readonly aria-readonly="true"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(selectedId||"")}"></label>`;
+    return {id:locationId,clientId:String(l.client_id||""),name,city,county,address,zone,place,display:name+(place?" — "+place:"")};
+  }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,"ro")||a.city.localeCompare(b.city,"ro")||a.address.localeCompare(b.address,"ro"));
+  window.__ofreshMachineClientOptions=options;
+  const selected=options.find(c=>String(c.id)===String(selectedId));
+  return `<label class="field"><span>Client</span><div style="position:relative"><input id="f_clientSearch" value="${esc(selected?selected.name:"")}" autocomplete="off" readonly aria-readonly="true"><div id="f_clientSuggestions" class="hidden" style="position:absolute;z-index:25000;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid #ccd8d5;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.14)"></div></div><input type="hidden" id="f_client" value="${esc(selectedId||"")}"></label>`;
 }
 async function saveMachine(old){
   const existing=(db.Aparate||[]).find(x=>String(machineId(x)).trim()===String(old||"").trim())||{};
-  const selectedClientId=String(v("client")).trim();
-  const clientSources=[...(db.Clienti||[]),...(db.Locatii||[]),...buildClientsFromMachines(db.Aparate||[])];
-  const client=clientSources.find(c=>[c["ID Locatie"],c["ID Client"],c.id,c.idLocatie,c.idClient].some(k=>String(k||"").trim()===selectedClientId))||null;
-  const typedClientDisplay=String(document.getElementById("f_clientSearch")?.value||"").trim();
-  const clientNameValue=client?clientName(client):typedClientDisplay.split(" — ")[0].trim();
-  if(!client)return msg("Selecteaza clientul din lista de sugestii, dupa ce incepi sa scrii numele.",false);
+  const selectedLocationId=String(v("client")).trim();
+  const options=Array.isArray(window.__ofreshMachineClientOptions)?window.__ofreshMachineClientOptions:[];
+  const location=options.find(x=>String(x.id)===selectedLocationId)||null;
+  if(!location)return msg("Selecteaza locatia din lista de sugestii.",false);
   const serie=v("serie").trim(),tip=v("tipAparat").trim(),cod=v("cod").trim();
-  if(!clientNameValue||!tip||!serie)return msg("Completeaza clientul, tipul aparatului si seria.",false);
+  if(!location.name||!tip||!serie)return msg("Completeaza clientul, tipul aparatului si seria.",false);
   const id=String(old||existing["ID Aparat"]||existing.id||"").trim()||uid("APR");
-  const rec={...existing,"ID Aparat":id,"Cod OFRESH":cod,"ID Client":clientId(client),"ID Locatie":clientId(client),"Client":clientNameValue,"Tip Echipament":v("tipEchipament"),"Tip aparat":tip,"Model":tip,"Serie Aparat":serie,"Serie":serie,"Adresa":v("adresa")||(client.Adresa||client.adresa||""),"Zona":v("zona")||(client.Zona||client.zona||client.Oras||client.oras||""),"Producator":v("prod"),"Data instalare":v("instalare"),"Data Retragere":v("retragere"),"Status":v("status")||"Activ"};
-  // Update existing machines by their canonical Supabase UUID. Business identifiers
-  // such as Cod OFRESH and Serie are editable fields and must not be used as row keys.
-  let idField="ID Aparat",idValue="";
-  if(old){idValue=String(existing["ID Aparat"]||existing.id||old).trim();}
-
+  const rec={...existing,"ID Aparat":id,"Cod OFRESH":cod,"ID Client":location.clientId||"","ID Locatie":location.id,"Client":location.name,"Tip Echipament":v("tipEchipament"),"Tip aparat":tip,"Model":tip,"Serie Aparat":serie,"Serie":serie,"Adresa":v("adresa")||location.address||"","Zona":v("zona")||location.zone||location.city||"","Producator":v("prod"),"Data instalare":v("instalare"),"Data Retragere":v("retragere"),"Status":v("status")||"Activ"};
+  // Supabase UUID is the stable row key; location_id is the selected location UUID.
+  const idField="ID Aparat",idValue=old?String(existing["ID Aparat"]||existing.id||old).trim():"";
   const btn=document.getElementById("modalSaveBtn");if(btn){btn.disabled=true;btn.textContent="Se salveaza...";}
   try{
     await rawSave("Aparate",rec,idField,idValue);
