@@ -3861,6 +3861,26 @@ async function exportSheet(sheet,filename){try{
     await ensureAdminSheetList(["Interventii Espressoare","Poze Interventii Espressoare"]);
     sourceRows=db["Interventii Espressoare"]||[];photoSheet=db["Poze Interventii Espressoare"]||[];
     rows=ofreshAddPhotoDetails(sourceRows,photoSheet);
+  }else if(sheet==="Aparate"){
+    // Export curat pentru utilizare operationala. Metadatele de migrare, UUID-urile interne,
+    // tokenurile QR si coordonatele GPS raman in Supabase, dar nu sunt afisate in Excel.
+    await ensureAdminSheetList(["Aparate","Clienti","Locatii"]);
+    sourceRows=Array.isArray(db.Aparate)?db.Aparate:[];
+    rows=sourceRows.map(m=>({
+      "Cod OFRESH":machineCode(m),
+      "Client":machineClient(m),
+      "Tip Echipament":ofreshEquipmentType(m),
+      "Producator":ofreshProducer(m),
+      "Tip aparat":machineType(m),
+      "Serie Aparat":m["Serie Aparat"]||m.Serie||m.serie||m.Serial||"",
+      "Adresa":m.Adresa||m.adresa||"",
+      "Zona":m.Zona||m.zona||"",
+      "Oras":m.Oras||m.oras||"",
+      "Judet":m.Judet||m.judet||"",
+      "Data instalare":m["Data instalare"]||m.dataInstalare||"",
+      "Data Retragere":m["Data Retragere"]||m["Data retragere"]||m.dataRetragere||"",
+      "Status":m.Status||m.status||"Activ"
+    }));
   }else if(sheet==="Filtre"){
     // Imbogatim exportul cu clientul si seria aparatului asociat fiecarui filtru.
     // Nu modificam datele din Supabase; coloanele sunt calculate doar pentru Excel.
