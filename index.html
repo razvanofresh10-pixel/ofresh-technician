@@ -1667,15 +1667,6 @@ function adminModulesPage(){
 }
 
 function adminBackToModules(){commercialSession=null;commercialDb={Aparate:[],Filtre:[],Interventii:[]};commercialCounty="";searchTerm="";current="dashboard";render();}
-function addAdminModuleBar(){
-  if(!adminSession||current==="dashboard")return;
-  const app=document.getElementById("app");
-  if(!app)return;
-  const bar=document.createElement("div");
-  bar.className="adminModuleBarV32";
-  bar.innerHTML=`<button type="button" class="adminModuleBackV32" onclick="adminBackToModules()">← Mod Administrator</button>`;
-  app.insertBefore(bar,app.firstChild);
-}
 
 function formatOfreshBytes(bytes) {
   const n = Math.max(0, Number(bytes) || 0);
@@ -1836,7 +1827,6 @@ function render(){
   nav();
   const pageFn={dashboard:dashboard,clienti:clientsPage,aparate:machinesPage,interventii:interventionsPage,interventiiEspresso:espressoInterventionsPage,filtre:filtersPage,stoc:stockPage,tehnicieni:techniciansPage,rapoarte:reportsPage,utilizatori:usersPage,comercial:openCommercialFromAdmin,setari:settingsPage}[current]||dashboard;
   pageFn();
-  addAdminModuleBar();
   if(adminSession) console.info('[OFRESH PERF]',{phase:'module-render',module:current,renderMs:Math.round(performance.now()-ofreshRenderStarted)});
 }
 function normalizeOfreshSearch(value){return String(value==null?"":value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("ro-RO").replace(/\s+/g," ").trim()}
