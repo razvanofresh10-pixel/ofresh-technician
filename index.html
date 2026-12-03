@@ -2983,16 +2983,14 @@ function openMachine(r={}){
     [...suggestionBox.querySelectorAll("[data-client-index]")].forEach((button,i)=>button.addEventListener("click",()=>chooseClient(matches[i].c)));
   };
   if(cs){
-    cs.addEventListener("input",renderClientSuggestions);
-    cs.addEventListener("focus",()=>{if(cs.value.trim())renderClientSuggestions();});
-    cs.addEventListener("keydown",e=>{
-      if(e.key==="Escape"&&suggestionBox){suggestionBox.classList.add("hidden");return;}
-      if(e.key==="Enter"&&suggestionBox&&!suggestionBox.classList.contains("hidden")){
-        const first=suggestionBox.querySelector("[data-client-index]");
-        if(first){e.preventDefault();first.click();}
-      }
-    });
-    document.addEventListener("click",e=>{if(suggestionBox&&!suggestionBox.contains(e.target)&&e.target!==cs)suggestionBox.classList.add("hidden");},{once:false});
+    // Clientul aparatului este doar informativ in editare; schimbarea lui se face
+    // exclusiv prin fluxul dedicat de administrare a clientilor/locatiilor.
+    cs.readOnly=true;
+    cs.setAttribute("aria-readonly","true");
+    cs.setAttribute("title","Clientul asociat aparatului nu poate fi schimbat din acest formular.");
+    cs.style.cursor="default";
+    cs.style.background="#f5f8f7";
+    if(suggestionBox)suggestionBox.remove();
   }
   const eqEl=document.getElementById("f_tipEchipament"), modelEl=document.getElementById("f_tipAparat"), prodEl=document.getElementById("f_prod");
   const refreshModels=(preserveModel=false)=>{
