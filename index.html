@@ -21,6 +21,35 @@
 @media(max-width:520px){#login.service-login{margin:8vh 14px 22px;padding:26px 18px 24px}.service-login-logo{font-size:34px}.service-login-eyebrow{font-size:12px}.service-role-choice{min-height:62px;font-size:18px}.service-login-field input{min-height:68px;font-size:18px}#loginBtn.service-login-button{min-height:72px;font-size:18px}}
 
 body:has(#login:not(.hidden))>header{display:none!important}
+
+/* SERVICE OFRESH: mobile-first layout for technicians and fillers */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+@media(max-width:600px){
+  .wrap{width:100%;max-width:100%;padding:10px 12px calc(24px + env(safe-area-inset-bottom))}
+  header{padding:15px 14px 18px;border-radius:0 0 16px 16px}
+  header strong{font-size:18px}
+  .card{min-width:0;width:100%;margin:10px 0;padding:13px;border-radius:14px}
+  #app,#techPanel,#filerPanel{width:100%;max-width:100%;min-width:0}
+  #app .topline{align-items:center;flex-wrap:wrap}
+  #app .topline>div{min-width:0;flex:1 1 60%}
+  #app .topline button{flex:0 0 auto}
+  .grid{grid-template-columns:minmax(0,1fr)!important;gap:4px}
+  input,select,textarea,button{max-width:100%;min-width:0;box-sizing:border-box}
+  input,select,textarea{font-size:16px;padding:12px}
+  textarea{min-height:88px}
+  button{min-height:46px;white-space:normal;overflow-wrap:anywhere}
+  .check{align-items:flex-start;min-width:0}
+  .check input{flex:0 0 auto;margin-top:3px}
+  .item{min-width:0;overflow-wrap:anywhere}
+  #techPhotoPreview,#filerPhotoPreview,#clientSuggestions,#machineResult,#filerResults{max-width:100%;overflow-wrap:anywhere}
+  #qrVideo,#techCameraVideo,#filerCameraVideo{max-width:100%;height:auto}
+  #saveTech,#saveFiler{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:5;box-shadow:0 4px 16px rgba(0,0,0,.16)}
+}
+@media(max-width:360px){
+  .wrap{padding-left:9px;padding-right:9px}
+  .card{padding:11px}
+  header strong{font-size:16px}
+}
 </style></head><body>
 <header><strong>OFRESH VENDING SOLUTIONS</strong><small>Aplicatie mobila · Tehnicieni & Fileri</small></header>
 <main class="wrap">
