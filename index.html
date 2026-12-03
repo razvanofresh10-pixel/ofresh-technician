@@ -2927,9 +2927,11 @@ async function saveMachine(old){
   if(!clientNameValue||!tip||!serie)return msg("Completeaza clientul, tipul aparatului si seria.",false);
   const id=String(old||existing["ID Aparat"]||existing.id||"").trim()||uid("APR");
   const rec={...existing,"ID Aparat":id,"Cod OFRESH":cod,"ID Client":clientId(client),"ID Locatie":clientId(client),"Client":clientNameValue,"Tip Echipament":v("tipEchipament"),"Tip aparat":tip,"Model":tip,"Serie Aparat":serie,"Serie":serie,"Adresa":v("adresa")||(client.Adresa||client.adresa||""),"Zona":v("zona")||(client.Zona||client.zona||client.Oras||client.oras||""),"Producator":v("prod"),"Data instalare":v("instalare"),"Data Retragere":v("retragere"),"Status":v("status")||"Activ"};
-  let idField="Cod OFRESH",idValue=cod;
-  if(old){if(existing["Cod OFRESH"]){idField="Cod OFRESH";idValue=String(existing["Cod OFRESH"]);}else if(existing["Serie Aparat"]){idField="Serie Aparat";idValue=String(existing["Serie Aparat"]);}else{idField="Serie Aparat";idValue=serie;}}
-  else{idValue="";}
+  // Update existing machines by their canonical Supabase UUID. Business identifiers
+  // such as Cod OFRESH and Serie are editable fields and must not be used as row keys.
+  let idField="ID Aparat",idValue="";
+  if(old){idValue=String(existing["ID Aparat"]||existing.id||old).trim();}
+
   const btn=document.getElementById("modalSaveBtn");if(btn){btn.disabled=true;btn.textContent="Se salveaza...";}
   try{
     await rawSave("Aparate",rec,idField,idValue);
