@@ -4754,7 +4754,7 @@ async function requestPinRecoveryUi(){
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){if(error)error.textContent="Introdu o adresa de e-mail valida.";return;}
   if(button){button.disabled=true;button.textContent="Se trimite linkul...";}
   try{
-    const redirectTo="https://supabase-full-migration-preview-dawn-hall-7a4f.razvanofresh10.workers.dev/";
+    const redirectTo="https://dawn-hall-7a4f.razvanofresh10.workers.dev/";
     const response=await fetch(OFRESH_SUPABASE_URL+"/auth/v1/recover?redirect_to="+encodeURIComponent(redirectTo),{method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY},body:JSON.stringify({email})});
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||"Supabase nu a putut trimite linkul de resetare.");
