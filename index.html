@@ -2787,8 +2787,7 @@ function usersPage(){
   const id=userId(x),role=String(x.Rol||x.rol||"").toLowerCase(),email=String(x.Email||x.email||"");
   const active=String(userStatus(x)).toLowerCase()==="activ";
   const actions=[
-   `<button class="secondaryButton" onclick='openUser(${JSON.stringify(x)})'>Modifica</button>`,
-   `<button class="statusToggleButton ${active?"isActive":"isInactive"}" onclick="setUserStatus('${esc(id)}','${active?"Inactiv":"Activ"}')">${active?"ACTIV":"INACTIV"}</button>`
+   `<button class="secondaryButton" onclick='openUser(${JSON.stringify(x)})'>Modifica</button>`
   ];
   if(isRazvan) actions.push(`<button class="secondaryButton" onclick="provisionUserAccess('${esc(id)}','${esc(role)}','${esc(email)}',true)">${["filer","tehnician"].includes(role)?"Modifica PIN":"Modifica parola"}</button>`);
   actions.push(`<button class="dangerButton" onclick='deleteUser(${JSON.stringify(id)})'>Sterge</button>`);
