@@ -4301,6 +4301,19 @@ function filerStartVisit(row){
   <div class="field wide"><span>Aviz marfa (maximum 1 fotografie)</span><label class="secondaryButton" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">📄 Adauga aviz<input id="filerAvizInput" type="file" accept="image/*" capture="environment" style="display:none"></label><div id="filerAvizPreview" class="small" style="margin-top:6px">Nicio fotografie selectata.</div></div>
   <div class="field wide"><span>Fotografii aparat dupa curatare (maximum 4 – camera directa V13)</span><button id="filerOpenCameraBtn" class="secondaryButton" type="button" onclick="filerOpenAfterCamera()" style="display:inline-flex;align-items:center;gap:8px">📷 CAMERA DIRECTA – FA FOTOGRAFIE (V13)</button><div id="filerAfterPhotoCount" class="small" style="margin-top:6px">0/4 fotografii facute</div><div id="filerAfterPreview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:8px"></div><small class="hint">Se deschide direct camera din telefon. Nu se poate selecta din galerie. Poti face fotografiile succesiv, pana la maximum 4.</small></div>
   ${inputField('Observatii','filerObs','','text',true)}</div>`,`Salveaza interventia`,`filerSaveVisit(${Number(row)})`);
+  const serviceModalRoot=document.getElementById('modalRoot');
+  if(serviceModalRoot){
+    serviceModalRoot.style.setProperty('display','block','important');
+    serviceModalRoot.style.setProperty('visibility','visible','important');
+    serviceModalRoot.style.setProperty('pointer-events','auto','important');
+    const serviceBackdrop=serviceModalRoot.querySelector('.modalBackdrop');
+    if(serviceBackdrop){
+      serviceBackdrop.style.setProperty('display','flex','important');
+      serviceBackdrop.style.setProperty('visibility','visible','important');
+      serviceBackdrop.style.setProperty('pointer-events','auto','important');
+      serviceBackdrop.style.setProperty('z-index','2147483647','important');
+    }
+  }
   window.__filerAvizPhoto=null;window.__filerAfterPhotos=[];
   const aviz=document.getElementById('filerAvizInput');
   aviz?.addEventListener('change',()=>{const f=aviz.files?.[0]||null;window.__filerAvizPhoto=f&&String(f.type||'').startsWith('image/')?f:null;document.getElementById('filerAvizPreview').textContent=window.__filerAvizPhoto?window.__filerAvizPhoto.name:'Nicio fotografie selectata.';});
