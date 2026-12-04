@@ -4124,6 +4124,7 @@ function filerAllLocations(){
 function filerCurrentLocation(){return filerAllLocations().find(l=>filerLocationKey(l)===String(filerSelectedLocationKey))||null;}
 function filerFindMachine(row){
   const key=String(row??'').trim();
+  if(key==='__filer_direct__'&&window.__filerDirectMachine?.machine&&window.__filerDirectMachine?.location)return window.__filerDirectMachine;
   const n=Number(row);
   for(const l of filerAllLocations()){
     const m=(l.machines||[]).find(x=>{
@@ -4133,6 +4134,20 @@ function filerFindMachine(row){
     if(m)return {location:l,machine:m};
   }
   return null;
+}
+function filerOpenMachineAtIndex(locationKey,index){
+  const location=filerAllLocations().find(l=>filerLocationKey(l)===String(locationKey));
+  const machine=location?.machines?.[Number(index)];
+  if(!location||!machine)return msg('Nu am putut identifica espressorul. Reincarca lista.',false);
+  window.__filerDirectMachine={location,machine};
+  filerOpenMachine('__filer_direct__');
+}
+function filerStartVisitAtIndex(locationKey,index){
+  const location=filerAllLocations().find(l=>filerLocationKey(l)===String(locationKey));
+  const machine=location?.machines?.[Number(index)];
+  if(!location||!machine)return msg('Nu am putut identifica espressorul. Reincarca lista.',false);
+  window.__filerDirectMachine={location,machine};
+  filerStartVisit('__filer_direct__');
 }
 function showFilerCurrentView(){
   if(!filerSession)return;
@@ -4254,7 +4269,7 @@ function filerRenderLocation(){
       <p class="small" style="margin-top:8px">${gpsText} Pentru salvarea pozitiei, Filerul trebuie sa fie fizic la adresa clientului si sa permita accesul GPS.</p>
     </section>
     <section class="panel"><div class="panelHeader"><div><h3>Espressoare active (${machines.length})</h3><p>Sunt afisate numai espressoarele cu Status Activ si fara data retragerii.</p></div><button class="secondaryButton" onclick="openMachineScanner()">Scaneaza QR</button></div>
-      <div class="locationGrid">${machines.map(m=>`<div class="locationCard"><span class="statusDot">ESPRESSOR ACTIV</span><h3>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h3><p><strong>Producator:</strong> ${esc(m.Producator||'-')}</p><p><strong>Cod OFRESH:</strong> ${esc(m['Cod OFRESH']||'Lipsa')}</p><p><strong>Serie:</strong> ${esc(m['Serie Aparat']||'Lipsa')}</p><p><strong>Zona:</strong> ${esc(m.Zona||'-')}</p><div class="right" style="margin-top:12px"><button class="secondaryButton" data-row="${Number(m.__filerRow)}" onclick="filerOpenMachine(Number(this.dataset.row))">Date aparat</button><button class="primaryButton" data-machine-id="${esc(m['ID Aparat']||m.id||m.id_aparat||'')}" data-row="${Number(m.__filerRow)||''}" onclick="filerStartVisit(this.dataset.machineId||Number(this.dataset.row))">Service</button></div></div>`).join('')||'<div class="emptyState">Nu exista espressoare active inregistrate la aceasta locatie.</div>'}</div>
+      <div class="locationGrid">${machines.map((m,i)=>`<div class="locationCard"><span class="statusDot">ESPRESSOR ACTIV</span><h3>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h3><p><strong>Producator:</strong> ${esc(m.Producator||'-')}</p><p><strong>Cod OFRESH:</strong> ${esc(m['Cod OFRESH']||'Lipsa')}</p><p><strong>Serie:</strong> ${esc(m['Serie Aparat']||'Lipsa')}</p><p><strong>Zona:</strong> ${esc(m.Zona||'-')}</p><div class="right" style="margin-top:12px"><button class="secondaryButton" type="button" onclick="filerOpenMachineAtIndex(${JSON.stringify(filerLocationKey(l))},${i})">Date aparat</button><button class="primaryButton" type="button" onclick="filerStartVisitAtIndex(${JSON.stringify(filerLocationKey(l))},${i})">Service</button></div></div>`).join('')||'<div class="emptyState">Nu exista espressoare active inregistrate la aceasta locatie.</div>'}</div>
     </section></div>`;
   filerLogUiPerf_('location-render',renderStarted);
 }
