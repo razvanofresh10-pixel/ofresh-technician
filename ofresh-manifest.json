@@ -1,7 +1,7 @@
 {
-  "name": "OFRESH Technician",
-  "short_name": "OFRESH Tech",
-  "description": "OFRESH Online - aplicatia pentru tehnicieni",
+  "name": "OFRESH Service",
+  "short_name": "OFRESH Service",
+  "description": "OFRESH Online - aplicatia pentru tehnicieni si fileri",
   "start_url": "./?tehnician=1",
   "scope": "./",
   "display": "standalone",
@@ -9,7 +9,17 @@
   "background_color": "#f4f7f6",
   "theme_color": "#20977f",
   "icons": [
-    {"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},
-    {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
   ]
 }
