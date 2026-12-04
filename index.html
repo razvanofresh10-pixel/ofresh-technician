@@ -2793,10 +2793,9 @@ function usersPage(){
   const id=userId(x),role=String(x.Rol||x.rol||"").toLowerCase(),email=String(x.Email||x.email||"");
   const active=String(userStatus(x)).toLowerCase()==="activ";
   const actions=[
-   `<button class="secondaryButton" onclick='openUser(${JSON.stringify(x)})'>Modifica</button>`,
-   `<button class="${active?"dangerButton":"primaryButton"}" onclick="setUserStatus('${esc(id)}','${active?"Inactiv":"Activ"}')">${active?"Dezactiveaza":"Activeaza"}</button>`
+   `<button class="secondaryButton" onclick='openUser(${JSON.stringify(x)})'>Modifica</button>`
   ];
-  if(isRazvan) actions.push(`<button class="secondaryButton" onclick="provisionUserAccess('${esc(id)}','${esc(role)}','${esc(email)}',true)">${["filer","tehnician"].includes(role)?"Seteaza / modifica PIN":"Modifica parola"}</button>`);
+  if(isRazvan) actions.push(`<button class="secondaryButton" onclick="provisionUserAccess('${esc(id)}','${esc(role)}','${esc(email)}',true)">${["filer","tehnician"].includes(role)?"Activeaza acces / modifica PIN":"Modifica parola"}</button>`);
   actions.push(`<button class="dangerButton" onclick='deleteUser(${JSON.stringify(id)})'>Sterge</button>`);
   return `<tr data-user-search="${esc([userName(x),userPhone(x),email,role,userStatus(x),userRights(x).join(" "),x["Tip echipament acces"],x["Zone aparate acces"],x["Orase acces"]].filter(Boolean).join(" "))}"><td><strong>${esc(userName(x))}</strong></td><td>${esc(userPhone(x))}</td><td>${esc(email)}</td><td>${esc(role)}</td><td><span class="statusBadge ${active?"statusActive":"statusInactive"}">${active?"Activ":"Inactiv"}</span></td><td>${esc([x["Tip echipament acces"],x["Zone aparate acces"]].filter(Boolean).join(" · ")||x["Orase acces"]||"-")}</td><td>${esc(userRights(x).join(", ")||"-")}</td><td><div class="miniActions userAccessActions">${actions.join("")}</div></td></tr>`;
  }).join("")}</tbody></table></div>`:'<div class="emptyState">Nu exista utilizatori in foaia Utilizatori.</div>'}</section>`;
