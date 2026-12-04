@@ -2756,21 +2756,27 @@ async function provisionUserAccess(id,role,email,isReset=false){
  if(!action){msg('Rolul acestui utilizator nu poate fi provisionat aici.',false);return;}
  const normalizedEmail=String(email||'').trim().toLowerCase();
  if(!isMobile&&!normalizedEmail){msg('Utilizatorul nu are o adresa de e-mail completata. Verifica datele utilizatorului.',false);return;}
- const secret=prompt(isMobile?(isReset?'Introdu noul PIN mobil (minimum 6 caractere):':'Seteaza PIN-ul mobil (minimum 6 caractere):'):(isReset?'Introdu noua parola (minimum 6 caractere):':'Seteaza parola (minimum 6 caractere):'));
+ const secret=prompt(isMobile?'Introdu PIN-ul mobil (6-12 cifre):':(isReset?'Introdu noua parola (minimum 6 caractere):':'Seteaza parola (minimum 6 caractere):'));
  if(secret===null)return;
- if(String(secret).length<6){msg('Parola/PIN-ul trebuie sa aiba minimum 6 caractere.',false);return;}
+ if(isMobile?!/^[0-9]{6,12}$/.test(String(secret)):String(secret).length<6){msg(isMobile?'PIN-ul trebuie sa contina intre 6 si 12 cifre.':'Parola trebuie sa aiba minimum 6 caractere.',false);return;}
  try{
-   let payload;
+   let result;
    if(isMobile){
      const row=(db.Utilizatori||[]).find(x=>String(userId(x))===String(id))||{};
-     payload={action,personType:normalized,phone:userPhone(row),pin:String(secret)};
-     if(!payload.phone){msg('Utilizatorul nu are numarul de telefon completat.',false);return;}
+     const linked=await api({action:'listMobileLinkedUsers'});
+     const candidates=Array.isArray(linked?.users)?linked.users:[];
+     const normPhone=v=>String(v||'').replace(/[^0-9]/g,'').replace(/^40/,'0');
+     const match=candidates.find(x=>String(x.nume||'').trim().toLocaleLowerCase('ro')===userName(row).trim().toLocaleLowerCase('ro') && normPhone(x.telefon)===normPhone(userPhone(row)));
+     if(match){
+       result=await api({action:'setMobilePin',userId:match.id,pin:String(secret)});
+     }else{
+       result=await api({action:'provisionMobileUser',personType:normalized,phone:userPhone(row),pin:String(secret)});
+     }
    }else{
-     payload={action,userId:id,email:normalizedEmail,password:String(secret),changePassword:!!isReset};
+     result=await api({action,userId:id,email:normalizedEmail,password:String(secret),changePassword:!!isReset});
    }
-   const result=await api(payload);
    if(!result||result.success!==true)throw new Error(result?.error||'Provisionarea a esuat.');
-   msg((isReset?'Parola a fost actualizata pentru ':'Contul a fost activat pentru ')+(result.user?.nume||result.user?.email||'utilizator')+'.');
+   msg((isMobile?'PIN-ul mobil a fost salvat pentru ':'Accesul a fost actualizat pentru ')+(result.user?.nume||userName((db.Utilizatori||[]).find(x=>String(userId(x))===String(id))||{})||'utilizator')+'.');
    await load();go('utilizatori');
  }catch(e){msg(e.message||'Nu am putut activa contul.',false);}
 }
@@ -2785,12 +2791,12 @@ function usersPage(){
  const isRazvan=String(adminSession?.Email||adminSession?.email||"").trim().toLowerCase()==="razvan.moise@ofresh.ro";
  document.getElementById("app").innerHTML=pageHero("ADMINISTRARE ACCES","Utilizatori","",`<button class="primaryButton" onclick="openUser()">+ Adauga utilizator</button>`)+`<section class="panel"><div class="userSearchPanel"><input id="userSearchInput" class="userSearchInput" type="search" placeholder="Cauta dupa nume, email, telefon sau rol..." oninput="filterUsersTable(this.value)"></div>${arr.length?`<div class="tableWrap userTableWrap"><table class="table userTable"><thead><tr><th>Nume</th><th>Telefon</th><th>Email</th><th>Rol</th><th>Status</th><th>Zone autorizate</th><th>Drepturi</th><th>Actiuni</th></tr></thead><tbody>${arr.map(x=>{
   const id=userId(x),role=String(x.Rol||x.rol||"").toLowerCase(),email=String(x.Email||x.email||"");
-  if(!isRazvan) actions.push(`<span class="userActionSpacer" aria-hidden="true"></span>`);
   const active=String(userStatus(x)).toLowerCase()==="activ";
   const actions=[
-   `<button class="secondaryButton" onclick='openUser(${JSON.stringify(x)})'>Modifica</button>`
+   `<button class="secondaryButton" onclick='openUser(${JSON.stringify(x)})'>Modifica</button>`,
+   `<button class="${active?"dangerButton":"primaryButton"}" onclick="setUserStatus('${esc(id)}','${active?"Inactiv":"Activ"}')">${active?"Dezactiveaza":"Activeaza"}</button>`
   ];
-  if(isRazvan) actions.push(`<button class="secondaryButton" onclick="provisionUserAccess('${esc(id)}','${esc(role)}','${esc(email)}',true)">${["filer","tehnician"].includes(role)?"Modifica PIN":"Modifica parola"}</button>`);
+  if(isRazvan) actions.push(`<button class="secondaryButton" onclick="provisionUserAccess('${esc(id)}','${esc(role)}','${esc(email)}',true)">${["filer","tehnician"].includes(role)?"Seteaza / modifica PIN":"Modifica parola"}</button>`);
   actions.push(`<button class="dangerButton" onclick='deleteUser(${JSON.stringify(id)})'>Sterge</button>`);
   return `<tr data-user-search="${esc([userName(x),userPhone(x),email,role,userStatus(x),userRights(x).join(" "),x["Tip echipament acces"],x["Zone aparate acces"],x["Orase acces"]].filter(Boolean).join(" "))}"><td><strong>${esc(userName(x))}</strong></td><td>${esc(userPhone(x))}</td><td>${esc(email)}</td><td>${esc(role)}</td><td><span class="statusBadge ${active?"statusActive":"statusInactive"}">${active?"Activ":"Inactiv"}</span></td><td>${esc([x["Tip echipament acces"],x["Zone aparate acces"]].filter(Boolean).join(" · ")||x["Orase acces"]||"-")}</td><td>${esc(userRights(x).join(", ")||"-")}</td><td><div class="miniActions userAccessActions">${actions.join("")}</div></td></tr>`;
  }).join("")}</tbody></table></div>`:'<div class="emptyState">Nu exista utilizatori in foaia Utilizatori.</div>'}</section>`;
