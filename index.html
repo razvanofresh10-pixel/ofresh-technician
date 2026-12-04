@@ -4098,6 +4098,7 @@ function filerRestoreAppShell(){
 function filerRefreshData(){return load(true);}
 function filerLocationKey(location){return String(location?.key||location?.['ID Locatie']||[location?.Client,location?.Oras,location?.Adresa].join('|'));}
 function filerNormalizeAccessValue(value){return String(value==null?'':value).trim().toLocaleLowerCase('ro-RO').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');}
+function filerNormalizeZone(value){return filerNormalizeAccessValue(value).replace(/^(?:esp|espresso)\s*[-:|]\s*/,'').trim();}
 function filerIsEspressoRecord(machine){
   const equipment=filerNormalizeAccessValue(machine?.['Tip Echipament']||machine?.['Tip echipament']||machine?.Echipament||'');
   return /^(esp|espresso|espressor|espressoare)$/.test(equipment);
@@ -4110,12 +4111,12 @@ function filerIsActiveRecord(machine){
 function filerAllLocations(){
   const raw=Array.isArray(filerState?.locations)?filerState.locations:[];
   const allowedTypes=new Set((filerSession?.equipmentTypes||[]).map(filerNormalizeAccessValue).filter(Boolean));
-  const allowedZones=new Set((filerSession?.zones||[]).map(filerNormalizeAccessValue).filter(Boolean));
+  const allowedZones=new Set((filerSession?.zones||[]).map(filerNormalizeZone).filter(Boolean));
   if(!allowedTypes.size||!allowedZones.size)return [];
   return raw.map(location=>{
     const machines=(Array.isArray(location?.machines)?location.machines:[]).filter(machine=>{
       const type=filerNormalizeAccessValue(machine?.['Tip Echipament']||machine?.['Tip echipament']||machine?.Echipament||'');
-      const zone=filerNormalizeAccessValue(machine?.Zona||machine?.zona||machine?.Zone||'');
+      const zone=filerNormalizeZone(machine?.Zona||machine?.zona||machine?.Zone||'');
       return filerIsEspressoRecord(machine)&&filerIsActiveRecord(machine)&&allowedTypes.has(type)&&allowedZones.has(zone);
     });
     return {...location,machines};
