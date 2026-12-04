@@ -1,8 +1,5 @@
 {
-  "name": "dawn-hall-7a4f",
-  "compatibility_date": "2026-12-02",
-  "assets": {
-    "directory": "."
-  },
-  "previews": {}
+  "name": "ofresh-service",
+  "compatibility_date": "2026-12-04",
+  "pages_build_output_dir": "."
 }
