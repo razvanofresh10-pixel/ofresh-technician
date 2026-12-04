@@ -4269,8 +4269,25 @@ function filerRenderLocation(){
       <p class="small" style="margin-top:8px">${gpsText} Pentru salvarea pozitiei, Filerul trebuie sa fie fizic la adresa clientului si sa permita accesul GPS.</p>
     </section>
     <section class="panel"><div class="panelHeader"><div><h3>Espressoare active (${machines.length})</h3><p>Sunt afisate numai espressoarele cu Status Activ si fara data retragerii.</p></div><button class="secondaryButton" onclick="openMachineScanner()">Scaneaza QR</button></div>
-      <div class="locationGrid">${machines.map((m,i)=>`<div class="locationCard"><span class="statusDot">ESPRESSOR ACTIV</span><h3>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h3><p><strong>Producator:</strong> ${esc(m.Producator||'-')}</p><p><strong>Cod OFRESH:</strong> ${esc(m['Cod OFRESH']||'Lipsa')}</p><p><strong>Serie:</strong> ${esc(m['Serie Aparat']||'Lipsa')}</p><p><strong>Zona:</strong> ${esc(m.Zona||'-')}</p><div class="right" style="margin-top:12px"><button class="secondaryButton" type="button" data-location-key="${esc(filerLocationKey(l))}" data-machine-index="${i}" onclick="filerOpenMachineAtIndex(this.dataset.locationKey,this.dataset.machineIndex)">Date aparat</button><button class="primaryButton" type="button" data-location-key="${esc(filerLocationKey(l))}" data-machine-index="${i}" onclick="filerStartVisitAtIndex(this.dataset.locationKey,this.dataset.machineIndex)">Service</button></div></div>`).join('')||'<div class="emptyState">Nu exista espressoare active inregistrate la aceasta locatie.</div>'}</div>
+      <div class="locationGrid">${machines.map((m,i)=>`<div class="locationCard"><span class="statusDot">ESPRESSOR ACTIV</span><h3>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h3><p><strong>Producator:</strong> ${esc(m.Producator||'-')}</p><p><strong>Cod OFRESH:</strong> ${esc(m['Cod OFRESH']||'Lipsa')}</p><p><strong>Serie:</strong> ${esc(m['Serie Aparat']||'Lipsa')}</p><p><strong>Zona:</strong> ${esc(m.Zona||'-')}</p><div class="right" style="margin-top:12px"><button class="secondaryButton filerOpenMachineBtn" type="button" data-location-key="${esc(filerLocationKey(l))}" data-machine-index="${i}">Date aparat</button><button class="primaryButton filerServiceBtn" type="button" data-location-key="${esc(filerLocationKey(l))}" data-machine-index="${i}" style="position:relative;z-index:5;pointer-events:auto;touch-action:manipulation;min-height:46px">Service</button></div></div>`).join('')||'<div class="emptyState">Nu exista espressoare active inregistrate la aceasta locatie.</div>'}</div>
     </section></div>`;
+  document.querySelectorAll('#app .filerOpenMachineBtn').forEach(button=>{
+    button.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      filerOpenMachineAtIndex(button.dataset.locationKey,button.dataset.machineIndex);
+    });
+  });
+  document.querySelectorAll('#app .filerServiceBtn').forEach(button=>{
+    button.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      try{
+        filerStartVisitAtIndex(button.dataset.locationKey,button.dataset.machineIndex);
+      }catch(error){
+        console.error('[OFRESH FILER SERVICE CLICK]',error);
+        msg('Nu am putut deschide formularul: '+(error?.message||error),false);
+      }
+    });
+  });
   filerLogUiPerf_('location-render',renderStarted);
 }
 
