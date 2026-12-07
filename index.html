@@ -4133,10 +4133,18 @@ function filerAllLocations(){
   }).filter(location=>location.machines.length>0);
 }
 function filerCurrentLocation(){return filerAllLocations().find(l=>filerLocationKey(l)===String(filerSelectedLocationKey))||null;}
+function filerMachineKey(machine){
+  const value=machine?.__filerRow??machine?.id??machine?.ID??machine?.['ID Aparat']??machine?.['Cod OFRESH']??machine?.['Serie Aparat']??machine?.Serie??'';
+  return String(value).trim();
+}
 function filerFindMachine(row){
-  const n=Number(row);
+  const key=String(row??'').trim();
+  if(!key)return null;
   for(const l of filerAllLocations()){
-    const m=(l.machines||[]).find(x=>Number(x.__filerRow)===n);
+    const m=(l.machines||[]).find(x=>{
+      const keys=[x.__filerRow,x.id,x.ID,x['ID Aparat'],x['Cod OFRESH'],x['Serie Aparat'],x.Serie].map(v=>String(v??'').trim()).filter(Boolean);
+      return keys.includes(key);
+    });
     if(m)return {location:l,machine:m};
   }
   return null;
@@ -4261,7 +4269,7 @@ function filerRenderLocation(){
       <p class="small" style="margin-top:8px">${gpsText} Pentru salvarea pozitiei, Filerul trebuie sa fie fizic la adresa clientului si sa permita accesul GPS.</p>
     </section>
     <section class="panel"><div class="panelHeader"><div><h3>Espressoare active (${machines.length})</h3><p>Sunt afisate numai espressoarele cu Status Activ si fara data retragerii.</p></div><button class="secondaryButton" onclick="openMachineScanner()">Scaneaza QR</button></div>
-      <div class="locationGrid">${machines.map(m=>`<div class="locationCard"><span class="statusDot">ESPRESSOR ACTIV</span><h3>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h3><p><strong>Producator:</strong> ${esc(m.Producator||'-')}</p><p><strong>Cod OFRESH:</strong> ${esc(m['Cod OFRESH']||'Lipsa')}</p><p><strong>Serie:</strong> ${esc(m['Serie Aparat']||'Lipsa')}</p><p><strong>Zona:</strong> ${esc(m.Zona||'-')}</p><div class="right" style="margin-top:12px"><button class="secondaryButton" data-row="${Number(m.__filerRow)}" onclick="filerOpenMachine(Number(this.dataset.row))">Date aparat</button><button class="primaryButton" data-row="${Number(m.__filerRow)}" onclick="filerStartVisit(Number(this.dataset.row))">Service</button></div></div>`).join('')||'<div class="emptyState">Nu exista espressoare active inregistrate la aceasta locatie.</div>'}</div>
+      <div class="locationGrid">${machines.map(m=>`<div class="locationCard"><span class="statusDot">ESPRESSOR ACTIV</span><h3>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h3><p><strong>Producator:</strong> ${esc(m.Producator||'-')}</p><p><strong>Cod OFRESH:</strong> ${esc(m['Cod OFRESH']||'Lipsa')}</p><p><strong>Serie:</strong> ${esc(m['Serie Aparat']||'Lipsa')}</p><p><strong>Zona:</strong> ${esc(m.Zona||'-')}</p><div class="right" style="margin-top:12px"><button class="secondaryButton" data-row="${esc(filerMachineKey(m))}" onclick="filerOpenMachine(this.dataset.row)">Date aparat</button><button class="primaryButton" data-row="${esc(filerMachineKey(m))}" onclick="filerStartVisit(this.dataset.row)">Service</button></div></div>`).join('')||'<div class="emptyState">Nu exista espressoare active inregistrate la aceasta locatie.</div>'}</div>
     </section></div>`;
   filerLogUiPerf_('location-render',renderStarted);
 }
@@ -4279,7 +4287,7 @@ async function filerSaveLocation(row){
   const updated=filerAllLocations().find(l=>Number(l.__filerRow)===stableRow);
   if(updated)filerOpenLocation(filerLocationKey(updated));else showFilerHome();
 }
-function filerOpenMachine(row){filerSelectedMachineRow=Number(row);filerView='machine';filerRenderMachine();}
+function filerOpenMachine(row){filerSelectedMachineRow=String(row??'');filerView='machine';filerRenderMachine();}
 function filerRenderMachine(){
   const renderStarted=performance.now();
   const found=filerFindMachine(filerSelectedMachineRow);if(!found){filerView='location';return filerRenderLocation();}
@@ -4305,7 +4313,7 @@ async function filerSaveMachine(row){
   closeModal();msg('Datele espressorului au fost actualizate.');await filerRefreshData();filerOpenMachine(row);
 }
 function filerStartVisit(row){
-  filerSelectedMachineRow=Number(row);const found=filerFindMachine(row);if(!found)return;
+  row=String(row??'').trim();filerSelectedMachineRow=row;const found=filerFindMachine(row);if(!found)return msg('Nu pot identifica aparatul selectat. Reincarca lista de espressoare.',false);
   const tasks=['Igienizare','Decalcifiere','Curatare capucinator','Spalat grup cafea','Spalat furtune lapte','Spalat tavita reziduuri','Predat marfa'];
   const checks=tasks.map((t,i)=>`<label class="checkRow"><input type="checkbox" id="filerTask${i}" value="${esc(t)}">${esc(t)}</label>`).join('');
   modal('Interventie service espressor',`<div class="grid"><div class="field"><span>Client</span><div class="notice">${esc(found.location.Client||'')}</div></div><div class="field"><span>Espressor</span><div class="notice">${esc(found.machine['Tip aparat']||found.machine.Model||'')} · ${esc(found.machine['Serie Aparat']||'Fara serie')}</div></div>${inputField('Data interventiei','filerDate',new Date().toISOString().slice(0,10),'date')}<label class="field wide"><span>Operatiuni efectuate</span><div class="checkList">${checks}</div></label>
