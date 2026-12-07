@@ -723,10 +723,19 @@ async function ofreshSupabaseApi(action,payload={},role,retried=false){
   const token=ofreshSupabaseSession?.access_token||ofreshMobileSessionToken;
   if(!token)throw new Error("Sesiunea Supabase lipseste. Autentifica-te din nou.");
   const targetFunction=action==="setUserStatus"?"ofresh-online-api":OFRESH_API_FUNCTION;
-  const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/"+targetFunction,{
-    method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token,"x-ofresh-role":String(role||"administrator")},
-    body:JSON.stringify({...payload,action})
-  });
+  const controller=action==="filerSaveVisit"?new AbortController():null;
+  const saveTimeout=controller?setTimeout(()=>controller.abort(),30000):null;
+  let response;
+  try{
+    response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/"+targetFunction,{
+      method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token,"x-ofresh-role":String(role||"administrator")},
+      body:JSON.stringify({...payload,action}),
+      ...(controller?{signal:controller.signal}:{})
+    });
+  }catch(error){
+    if(controller&&error?.name==="AbortError")throw new Error("Supabase nu a raspuns in 30 de secunde. Interventia nu este confirmata. Apasa din nou Salveaza; aplicatia va verifica aceeasi cerere fara sa dubleze interventia.");
+    throw error;
+  }finally{if(saveTimeout)clearTimeout(saveTimeout);}
   if(response.status===401&&!retried&&ofreshSupabaseSession?.refresh_token){await ofreshRefreshSupabaseSession();return ofreshSupabaseApi(action,payload,role,true);}
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.success===false)throw new Error(data.error||"Cererea catre Supabase a esuat.");
@@ -4510,11 +4519,20 @@ async function filerSaveVisit(row){
   let visitSaved=false,saved=null;
   try{
     const visitStarted=performance.now();
-    const selectedMachine=filerFindMachine(row)?.machine;
+    const foundForSave=filerFindMachine(row);
+    const selectedMachine=foundForSave?.machine||window.__filerDirectMachine?.machine||null;
     const machineId=String(selectedMachine?.['ID Aparat']||selectedMachine?.id||selectedMachine?.id_aparat||'').trim();
-    saved=await api({action:'filerSaveVisit',telefon:filerSession.phone,pin:filerSession.pin,machineRow:Number.isFinite(Number(row))?Number(row):undefined,machineId:machineId||undefined,data:v('filerDate'),tasks:JSON.stringify(tasks),observatii:v('filerObs'),photoCount:photos.length});
-    if(!saved||saved.success!==true)throw new Error(saved?.error||'Interventia nu a putut fi salvata.');
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(machineId))throw new Error('Nu am identificat ID-ul Supabase al espressorului. Inchide formularul, redeschide aparatul si incearca din nou.');
+    const visitPayload={machineId,data:v('filerDate'),tasks:JSON.stringify(tasks),observatii:v('filerObs'),photoCount:photos.length};
+    const payloadSignature=JSON.stringify(visitPayload);
+    if(!window.__filerPendingVisitSave||window.__filerPendingVisitSave.signature!==payloadSignature){
+      window.__filerPendingVisitSave={signature:payloadSignature,requestId:crypto.randomUUID(),photoToken:crypto.randomUUID()};
+    }
+    const pending=window.__filerPendingVisitSave;
+    saved=await api({action:'filerSaveVisit',telefon:filerSession.phone,pin:filerSession.pin,...visitPayload,requestId:pending.requestId,photoToken:pending.photoToken});
+    if(!saved||saved.success!==true||!saved.visitId||!saved.photoToken)throw new Error(saved?.error||'Supabase nu a confirmat salvarea interventiei.');
     visitSaved=true;
+    window.__filerPendingVisitSave=null;
     console.info('[OFRESH FILER PERF]',{phase:'visit-record-saved',durationMs:Math.round(performance.now()-visitStarted),photosSelected:photos.length});
     // Nu asteptam fotografiile pentru a elibera formularul: interventia este deja salvata.
     closeModal();
