@@ -4110,7 +4110,7 @@ function filerIsActiveRecord(machine){
 }
 function filerAllLocations(){
   const raw=Array.isArray(filerState?.locations)?filerState.locations:[];
-  const cleanFilerZone=value=>filerNormalizeAccessValue(value).replace(/^(?:esp|espresso)\\s*[-:|]\\s*/, '').trim();
+  const cleanFilerZone=value=>filerNormalizeAccessValue(value).replace(/^(?:esp|espresso)\s*[-:|]\s*/, '').trim();
   const allowedTypes=(filerSession?.equipmentTypes||[]).map(filerNormalizeAccessValue).filter(Boolean);
   const allowedZones=(filerSession?.zones||[]).map(cleanFilerZone).filter(Boolean);
   if(!allowedTypes.length||!allowedZones.length)return [];
