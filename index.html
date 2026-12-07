@@ -4329,6 +4329,7 @@ async function filerSaveMachine(row){
   closeModal();msg('Datele espressorului au fost actualizate.');await filerRefreshData();filerOpenMachine(row);
 }
 function filerStartVisit(row){
+  window.__filerServiceFormId=crypto.randomUUID();
   filerSelectedMachineRow=row;const found=filerFindMachine(row);if(!found){msg('Nu am putut identifica espressorul selectat. Reincarca lista si incearca din nou.',false);return;}
   const tasks=['Igienizare','Decalcifiere','Curatare capucinator','Spalat grup cafea','Spalat furtune lapte','Spalat tavita reziduuri','Predat marfa'];
   const checks=tasks.map((t,i)=>`<label class="checkRow"><input type="checkbox" id="filerTask${i}" value="${esc(t)}">${esc(t)}</label>`).join('');
@@ -4524,7 +4525,7 @@ async function filerSaveVisit(row){
     const machineId=String(selectedMachine?.['ID Aparat']||selectedMachine?.id||selectedMachine?.id_aparat||'').trim();
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(machineId))throw new Error('Nu am identificat ID-ul Supabase al espressorului. Inchide formularul, redeschide aparatul si incearca din nou.');
     const visitPayload={machineId,data:v('filerDate'),tasks:JSON.stringify(tasks),observatii:v('filerObs'),photoCount:photos.length};
-    const payloadSignature=JSON.stringify(visitPayload);
+    const payloadSignature=JSON.stringify({formId:window.__filerServiceFormId||'',payload:visitPayload});
     if(!window.__filerPendingVisitSave||window.__filerPendingVisitSave.signature!==payloadSignature){
       window.__filerPendingVisitSave={signature:payloadSignature,requestId:crypto.randomUUID(),photoToken:crypto.randomUUID()};
     }
