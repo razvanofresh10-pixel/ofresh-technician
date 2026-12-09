@@ -724,7 +724,7 @@ async function ofreshSupabaseApi(action,payload={},role,retried=false){
   if(!token)throw new Error("Sesiunea Supabase lipseste. Autentifica-te din nou.");
   const targetFunction=action==="setUserStatus"?"ofresh-online-api":OFRESH_API_FUNCTION;
   const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/"+targetFunction,{
-    method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token,"x-ofresh-role":String(role||"administrator")},
+    method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,...((role==="filer"||role==="tehnician")?{"x-ofresh-mobile-session":token}:{"Authorization":"Bearer "+token}),"x-ofresh-role":String(role||"administrator")},
     body:JSON.stringify({...payload,action})
   });
   if(response.status===401&&!retried&&ofreshSupabaseSession?.refresh_token){await ofreshRefreshSupabaseSession();return ofreshSupabaseApi(action,payload,role,true);}
