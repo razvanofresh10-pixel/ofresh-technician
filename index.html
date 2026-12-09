@@ -4528,7 +4528,12 @@ async function filerPreparePhotoUpload(file,meta,index){
 }
 async function filerUploadVisitPhotosInBackground(photos,visitId,photoToken,pendingRequestId){
   const started=performance.now();
-  window.__filerPhotoUploadsInProgress=(Number(window.__filerPhotoUploadsInProgress)||0)+1;
+  const activeUploads=Number(window.__filerPhotoUploadsInProgress)||0;
+  if(activeUploads===0){
+    window.__filerBeforeUnloadGuard=event=>{event.preventDefault();event.returnValue='';};
+    window.addEventListener('beforeunload',window.__filerBeforeUnloadGuard);
+  }
+  window.__filerPhotoUploadsInProgress=activeUploads+1;
   try{
     let nextPhotoIndex=0,completedPhotos=0;
     const workers=Array.from({length:Math.min(3,photos.length)},async()=>{
@@ -4550,6 +4555,10 @@ async function filerUploadVisitPhotosInBackground(photos,visitId,photoToken,pend
     msg('Interventia este salvata, dar fotografiile nu au fost confirmate. Nu inchide aplicatia; anunta administratorul pentru reincarcare.',false);
   }finally{
     window.__filerPhotoUploadsInProgress=Math.max(0,(Number(window.__filerPhotoUploadsInProgress)||1)-1);
+    if(window.__filerPhotoUploadsInProgress===0&&window.__filerBeforeUnloadGuard){
+      window.removeEventListener('beforeunload',window.__filerBeforeUnloadGuard);
+      window.__filerBeforeUnloadGuard=null;
+    }
   }
 }
 async function filerSaveVisit(row){
@@ -4592,6 +4601,7 @@ async function filerSaveVisit(row){
 }
 
 function logoutFiler(){
+  if(Number(window.__filerPhotoUploadsInProgress)>0)return msg('Fotografiile interventiei inca se incarca. Asteapta confirmarea lor inainte de iesire.',false);
   ofreshMobileSessionToken="";try{localStorage.removeItem("ofresh_mobile_session_token");}catch{}
   filerSession=null;filerState={locations:[],totalLocations:0,totalMachines:0,allowedZones:[],allowedEquipmentTypes:[]};filerView='home';filerSelectedLocationKey='';filerSelectedMachineRow=0;filerSearchTerm='';
   filerRestoreAppShell();
