@@ -728,7 +728,7 @@ async function ofreshSupabaseApi(action,payload={},role,retried=false){
   let response;
   try{
     response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/"+targetFunction,{
-      method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token,"x-ofresh-role":String(role||"administrator")},
+      method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,...((role==="filer"||role==="tehnician")?{"x-ofresh-mobile-session":token}:{"Authorization":"Bearer "+token}),"x-ofresh-role":String(role||"administrator")},
       body:JSON.stringify({...payload,action}),
       ...(controller?{signal:controller.signal}:{})
     });
