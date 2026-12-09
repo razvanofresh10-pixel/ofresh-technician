@@ -4549,7 +4549,7 @@ async function filerSaveVisit(row){
     if(photos.length){
       const uploads=new Array(photos.length);
       let nextPhotoIndex=0,completedPhotos=0;
-      const photoWorkers=Array.from({length:Math.min(2,photos.length)},async()=>{
+      const photoWorkers=Array.from({length:Math.min(3,photos.length)},async()=>{
         while(true){
           const index=nextPhotoIndex++;
           if(index>=photos.length)return;
