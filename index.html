@@ -4616,25 +4616,27 @@ function logoutFiler(){
 function espressoInterventionsPage(){
   const rows=Array.isArray(db['Interventii Espressoare'])?db['Interventii Espressoare']:[];
   const photos=Array.isArray(db['Poze Interventii Espressoare'])?db['Poze Interventii Espressoare']:[];
-  const sorted=rows.slice().sort((a,b)=>String(b.Data||'').localeCompare(String(a.Data||'')));
+  const get=(r,...keys)=>{for(const k of keys){const v=r?.[k];if(v!==undefined&&v!==null&&String(v).trim()!=="")return v;}return "";};
+  const dateLabel=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?String(value||"").slice(0,10):d.toLocaleDateString("ro-RO",{year:"numeric",month:"2-digit",day:"2-digit"});};
+  const sorted=rows.slice().sort((a,b)=>String(get(b,"data_interventie","Data")).localeCompare(String(get(a,"data_interventie","Data"))));
   const espressoPages=Math.max(1,Math.ceil(sorted.length/OFRESH_PAGE_SIZE));
   ofreshEspressoPage=Math.min(ofreshEspressoPage,espressoPages-1);
   const visibleEspresso=sorted.slice(ofreshEspressoPage*OFRESH_PAGE_SIZE,(ofreshEspressoPage+1)*OFRESH_PAGE_SIZE);
   const photosByIntervention=new Map();
   photos.forEach(p=>{
-    const id=String(p['ID Interventie']||'');
+    const id=String(get(p,"interventie_id","ID Interventie"));
     if(!id)return;
     if(!photosByIntervention.has(id))photosByIntervention.set(id,[]);
     photosByIntervention.get(id).push(p);
   });
   const photoUrl=p=>{
-    const fileId=String(p['File ID']||p['File Id']||p.fileId||p.fileID||'').trim();
-    if(fileId)return 'https://drive.google.com/file/d/'+encodeURIComponent(fileId)+'/view';
-    const raw=String(p['URL poza']||p['URL Poza']||p.url||p.URL||'').trim();
-    return /^https?:\/\//i.test(raw)?raw:'';
+    const raw=String(get(p,"file_url","URL poza","URL Poza","url","URL"));
+    if(/^https?:\/\//i.test(raw))return raw;
+    const path=String(get(p,"storage_path")).trim();
+    return path?"https://zlbgxeaasctnfmjsrvql.supabase.co/storage/v1/object/public/ofresh-interventii/"+path.split("/").map(encodeURIComponent).join("/"):"";
   };
-  const photoLabel=p=>filerNormalizeAccessValue(p.Categorie||'').includes('aviz')?'Deschide aviz':'Deschide poza';
-  document.getElementById('app').innerHTML=pageHero('SERVICE CAFEA','Interventii Espressoare','Istoricul operatiunilor efectuate de Fileri.')+`<section class="panel"><div class="toolbar"><strong>${sorted.length} interventii</strong><span class="notice">Istoric separat de interventiile pentru apa si filtre.</span></div>${sorted.length?`<div class="tableWrap"><table class="table espressoHistoryTable"><thead><tr><th>Data</th><th>Client</th><th>Oras</th><th>Espressor</th><th>Filler</th><th>Operatiuni</th><th>Fotografii</th></tr></thead><tbody>${visibleEspresso.map(r=>{const linked=photosByIntervention.get(String(r['ID Interventie']))||[];return `<tr><td>${esc(r.Data||'')}</td><td><strong>${esc(r.Client||'')}</strong><br><small>${esc(r.Adresa||'')}</small></td><td>${esc(r.Oras||r.Zona||'')}</td><td>${esc([r['Tip aparat'],r['Serie Aparat'],r['Cod OFRESH']].filter(Boolean).join(' · '))}</td><td>${esc(r.Filer||'')}</td><td style="white-space:normal;min-width:220px">${esc(r['Operatiuni efectuate']||'')}</td><td>${linked.map(p=>{const url=photoUrl(p);return url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${photoLabel(p)}</a>`:'-';}).join('<br>')||'-'}</td></tr>`;}).join('')}</tbody></table></div>${ofreshPager('changeEspressoPage',ofreshEspressoPage,sorted.length)}`:'<div class="emptyState">Nu exista inca interventii pentru espressoare.</div>'}</section>`;
+  const photoLabel=p=>filerNormalizeAccessValue(get(p,"categorie","Categorie")).includes("aviz")?"Deschide aviz":"Deschide poza";
+  document.getElementById('app').innerHTML=pageHero('SERVICE CAFEA','Interventii Espressoare','Istoricul operatiunilor efectuate de Fileri.')+`<section class="panel"><div class="toolbar"><strong>${sorted.length} interventii</strong><span class="notice">Istoric separat de interventiile pentru apa si filtre.</span></div>${sorted.length?`<div class="tableWrap"><table class="table espressoHistoryTable"><thead><tr><th>Data</th><th>Client</th><th>Oras / judet</th><th>Espressor</th><th>Filer</th><th>Operatiuni</th><th>Fotografii</th></tr></thead><tbody>${visibleEspresso.map(r=>{const id=get(r,"id","ID Interventie");const linked=photosByIntervention.get(String(id))||[];const sourceData=r.source_data||{};const tasks=get(r,"operatiuni","Operatiuni efectuate");const taskText=Array.isArray(tasks)?tasks.join(", "):tasks;const place=get(r,"oras","Oras","judet","Judet","zona_aparate","Zona aparate");const filer=get(sourceData,"filer_name","Filer")||get(r,"filer","Filer")||"—";return `<tr><td>${esc(dateLabel(get(r,"data_interventie","Data")))}</td><td><strong>${esc(get(r,"client","Client"))}</strong><br><small>${esc(get(r,"adresa","Adresa"))}</small></td><td>${esc(place||"—")}</td><td>${esc([get(r,"tip_aparat","Tip aparat"),get(r,"serie_aparat","Serie Aparat"),get(r,"cod_ofresh","Cod OFRESH")].filter(Boolean).join(" · "))}</td><td>${esc(filer)}</td><td style="white-space:normal;min-width:220px">${esc(taskText)}</td><td>${linked.map(p=>{const url=photoUrl(p);return url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${photoLabel(p)}</a>`:"Fotografie salvata";}).join('<br>')||'-'}</td></tr>`;}).join('')}</tbody></table></div>${ofreshPager('changeEspressoPage',ofreshEspressoPage,sorted.length)}`:'<div class="emptyState">Nu exista inca interventii pentru espressoare.</div>'}</section>`;
 }
 
 function makePublicQrToken(key){
