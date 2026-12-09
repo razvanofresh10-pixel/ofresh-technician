@@ -4559,11 +4559,19 @@ async function filerSaveVisit(row){
     const saved=await api({action:'filerSaveVisit',...visitPayload,requestId:pending.requestId,photoToken:pending.photoToken});
     if(!saved||saved.success!==true||!saved.visitId||!saved.photoToken)throw new Error(saved?.error||'Supabase nu a confirmat salvarea interventiei.');
     if(photos.length){
-      let uploads=[];
-      for(let index=0;index<photos.length;index++){
-        msg('Se incarca fotografia '+(index+1)+' din '+photos.length+'...',true);
-        uploads.push(await filerPreparePhotoUpload(photos[index].file,{visitId:saved.visitId,photoToken:saved.photoToken,category:photos[index].category},index+1));
-      }
+      const uploads=new Array(photos.length);
+      let nextPhotoIndex=0,completedPhotos=0;
+      const photoWorkers=Array.from({length:Math.min(2,photos.length)},async()=>{
+        while(true){
+          const index=nextPhotoIndex++;
+          if(index>=photos.length)return;
+          msg('Se incarca fotografiile: '+completedPhotos+' din '+photos.length+' confirmate...',true);
+          uploads[index]=await filerPreparePhotoUpload(photos[index].file,{visitId:saved.visitId,photoToken:saved.photoToken,category:photos[index].category},index+1);
+          completedPhotos++;
+          msg('Fotografii incarcate: '+completedPhotos+' din '+photos.length+'...',true);
+        }
+      });
+      await Promise.all(photoWorkers);
       const finalized=await api({action:'filerFinalizePhotoUploads',visitId:saved.visitId,photoToken:saved.photoToken,photos:JSON.stringify(uploads)});
       if(!finalized||finalized.success!==true||Number(finalized.total)!==photos.length)throw new Error(finalized?.error||'Nu au fost confirmate toate fotografiile. Incearca din nou; interventia nu va fi duplicata.');
     }
