@@ -4547,63 +4547,38 @@ async function filerSaveVisit(row){
   (window.__filerAfterPhotos||[]).slice(0,4).forEach(file=>photos.push({file,category:'Aparat dupa curatare'}));
   if(photos.length>5)return msg('Sunt permise maximum 5 fotografii.',false);
   const btn=document.getElementById('modalSaveBtn');if(btn){btn.disabled=true;btn.textContent='Se salveaza...';}
-  msg('Se salveaza interventia...',true);
-  let visitSaved=false,saved=null;
+  msg('Se salveaza interventia si fotografiile...',true);
   try{
-    const visitStarted=performance.now();
-    const foundForSave=filerFindMachine(row);
-    const selectedMachine=foundForSave?.machine||window.__filerDirectMachine?.machine||null;
-    const machineId=String(selectedMachine?.['ID Aparat']||selectedMachine?.id||selectedMachine?.id_aparat||'').trim();
-    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(machineId))throw new Error('Nu am identificat ID-ul Supabase al espressorului. Inchide formularul, redeschide aparatul si incearca din nou.');
+    const found=filerFindMachine(row),machine=found?.machine||window.__filerDirectMachine?.machine||null;
+    const machineId=String(machine?.['ID Aparat']||machine?.id||machine?.id_aparat||'').trim();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(machineId))throw new Error('Nu am identificat ID-ul Supabase al espressorului. Redeschide aparatul si incearca din nou.');
     const visitPayload={machineId,data:v('filerDate'),tasks:JSON.stringify(tasks),observatii:v('filerObs'),photoCount:photos.length};
-    const payloadSignature=JSON.stringify({formId:window.__filerServiceFormId||'',payload:visitPayload});
-    if(!window.__filerPendingVisitSave||window.__filerPendingVisitSave.signature!==payloadSignature){
-      window.__filerPendingVisitSave={signature:payloadSignature,requestId:crypto.randomUUID(),photoToken:crypto.randomUUID()};
-    }
+    const signature=JSON.stringify({formId:window.__filerServiceFormId||'',payload:visitPayload});
+    if(!window.__filerPendingVisitSave||window.__filerPendingVisitSave.signature!==signature)window.__filerPendingVisitSave={signature,requestId:crypto.randomUUID(),photoToken:crypto.randomUUID()};
     const pending=window.__filerPendingVisitSave;
-    saved=await api({action:'filerSaveVisit',telefon:filerSession.phone,pin:filerSession.pin,...visitPayload,requestId:pending.requestId,photoToken:pending.photoToken});
+    const saved=await api({action:'filerSaveVisit',...visitPayload,requestId:pending.requestId,photoToken:pending.photoToken});
     if(!saved||saved.success!==true||!saved.visitId||!saved.photoToken)throw new Error(saved?.error||'Supabase nu a confirmat salvarea interventiei.');
-    visitSaved=true;
-    window.__filerPendingVisitSave=null;
-    console.info('[OFRESH FILER PERF]',{phase:'visit-record-saved',durationMs:Math.round(performance.now()-visitStarted),photosSelected:photos.length});
-    // Nu asteptam fotografiile pentru a elibera formularul: interventia este deja salvata.
-    closeModal();
-    filerOpenMachine(row);
-    msg('Interventia a fost salvata. Poti continua cu urmatorul aparat; fotografiile se incarca in fundal.',true);
     if(photos.length){
-      (async()=>{
-        let uploads=[],errors=[];
-        for(let offset=0;offset<photos.length;offset+=2){
-          const batch=photos.slice(offset,offset+2);
-          const results=await Promise.all(batch.map(async(photo,j)=>{
-            const index=offset+j+1;
-            try{return await filerPreparePhotoUpload(photo.file,{visitId:saved.visitId,photoToken:saved.photoToken,category:photo.category},index);}
-            catch(e){errors.push((photo.category==='Aviz marfa'?'Aviz: ':'Fotografie '+index+': ')+(e.message||'eroare'));return null;}
-          }));
-          uploads.push(...results.filter(Boolean));
-        }
-        if(uploads.length){
-          const finalized=await api({action:'filerFinalizePhotoUploads',telefon:filerSession.phone,pin:filerSession.pin,visitId:saved.visitId,photoToken:saved.photoToken,photos:JSON.stringify(uploads)});
-          if(!finalized||finalized.success!==true)throw new Error(finalized?.error||'Fotografiile nu au putut fi finalizate.');
-        }
-        console.info('[OFRESH FILER PERF]',{phase:'background-photos-complete',uploaded:uploads.length,total:photos.length,errors:errors.length});
-        if(errors.length)msg('Interventia este salvata. Fotografii incarcate: '+uploads.length+'/'+photos.length+'. '+errors.join(' '),false);
-      })().catch(e=>{console.error('[OFRESH FILER PHOTO]',e);msg('Interventia este salvata, dar fotografiile nu au putut fi finalizate: '+(e.message||'eroare'),false);});
+      let uploads=[];
+      for(let index=0;index<photos.length;index++){
+        msg('Se incarca fotografia '+(index+1)+' din '+photos.length+'...',true);
+        uploads.push(await filerPreparePhotoUpload(photos[index].file,{visitId:saved.visitId,photoToken:saved.photoToken,category:photos[index].category},index+1));
+      }
+      const finalized=await api({action:'filerFinalizePhotoUploads',visitId:saved.visitId,photoToken:saved.photoToken,photos:JSON.stringify(uploads)});
+      if(!finalized||finalized.success!==true||Number(finalized.total)!==photos.length)throw new Error(finalized?.error||'Nu au fost confirmate toate fotografiile. Incearca din nou; interventia nu va fi duplicata.');
     }
-    const totalMs=Math.round(performance.now()-saveStarted);
-    console.info('[OFRESH FILER PERF]',{phase:'visit-saved-ui-released',totalMs:totalMs,photosSelected:photos.length});
-    return;
+    window.__filerPendingVisitSave=null;
+    console.info('[OFRESH FILER PERF]',{phase:'visit-and-photos-saved',durationMs:Math.round(performance.now()-saveStarted),photosSaved:photos.length});
+    try{window.__filerCloseServiceDialog?.();}catch(e){}
+    const legacyModal=document.getElementById('modalRoot');if(legacyModal)legacyModal.style.display='none';
+    filerOpenMachine(row);
+    msg('Interventia si '+photos.length+' fotografii au fost salvate cu succes.',true);
   }catch(e){
-    if(btn){btn.disabled=true;btn.textContent='Interventie salvata';}
-    if(visitSaved){
-      closeModal();
-      console.error('[OFRESH FILER PERF]',{phase:'visit-photo-workflow-partial-failure',totalMs:Math.round(performance.now()-saveStarted),error:String(e?.message||e)});
-      msg('Interventia este salvata, dar fotografiile nu au fost toate finalizate: '+(e.message||'eroare'),false);
-      try{filerOpenMachine(row)}catch(_){}
-    }else{
-      if(btn){btn.disabled=false;btn.textContent='Salveaza interventia';}
-      msg(e.message||'Nu am putut salva interventia.',false);
-    }
+    console.error('[OFRESH FILER SAVE]',e);
+    msg(e?.message||'Nu am putut salva interventia si fotografiile.',false);
+  }finally{
+    const currentBtn=document.getElementById('modalSaveBtn');
+    if(currentBtn){currentBtn.disabled=false;currentBtn.textContent='Salveaza interventia';}
   }
 }
 
