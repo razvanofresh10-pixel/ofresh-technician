@@ -647,6 +647,12 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
   #ofreshPinRecovery .ofreshRecoveryCard{padding:28px 22px 24px;border-radius:16px}
 }
 </style>
+<script>
+window.__filerPhotoUploadsInProgress=window.__filerPhotoUploadsInProgress||0;
+window.addEventListener('beforeunload',function(event){
+  if((window.__filerPhotoUploadsInProgress||0)>0){event.preventDefault();event.returnValue='Fotografiile interventiilor inca se incarca.';return event.returnValue;}
+});
+</script>
 </head>
 <body>
 <aside class="sidebar">
@@ -4480,7 +4486,7 @@ function filerRemoveAfterPhoto(index){
   const capture=document.getElementById('filerCaptureAfterPhotoBtn');if(capture){capture.disabled=false;capture.textContent='📸 Fa fotografia';}
 }
 
-async function filerPreparePhotoUpload(file,meta,index){
+async function filerPreparePhotoUpload(file,meta,index,phoneOverride,pinOverride){
   const photoStarted=performance.now();
   const prepared=await compressInterventionImage(file);
   const base64Raw=prepared.dataUrl.split(',')[1]||'';
@@ -4495,7 +4501,7 @@ async function filerPreparePhotoUpload(file,meta,index){
     const chunk=base64.slice(i*chunkSize,(i+1)*chunkSize);let last;
     for(let attempt=0;attempt<3;attempt++){
       try{
-        const r=await api({action:'filerUploadPhotoChunk',telefon:filerSession.phone,pin:filerSession.pin,visitId:meta.visitId,photoToken:meta.photoToken,uploadId,chunkIndex:i,totalChunks,photoIndex:index,chunk});
+        const r=await api({action:'filerUploadPhotoChunk',telefon:phoneOverride||filerSession.phone,pin:pinOverride||filerSession.pin,visitId:meta.visitId,photoToken:meta.photoToken,uploadId,chunkIndex:i,totalChunks,photoIndex:index,chunk});
         if(!r||r.success!==true)throw new Error(r?.error||'Fragmentul foto nu a fost confirmat.');
         return;
       }catch(e){last=e;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,200*(attempt+1)));}
@@ -4509,6 +4515,31 @@ async function filerPreparePhotoUpload(file,meta,index){
   const metaOut={uploadId,totalChunks,photoIndex:index,category:meta.category,fileName:prepared.fileName,mimeType:prepared.mimeType};
   console.info('[OFRESH FILER PERF]',{phase:'photo-prepared-and-chunks-uploaded',durationMs:Math.round(performance.now()-photoStarted),chunks:totalChunks,photoIndex:index,base64Chars:base64.length});
   return metaOut;
+}
+async function filerUploadVisitPhotosInBackground(photos,visitId,photoToken,phone,pin){
+  window.__filerPhotoUploadsInProgress=(window.__filerPhotoUploadsInProgress||0)+1;
+  const started=performance.now(),uploads=new Array(photos.length);let next=0;
+  const worker=async()=>{
+    while(true){
+      const index=next++;if(index>=photos.length)return;
+      const photo=photos[index];
+      uploads[index]=await filerPreparePhotoUpload(photo.file,{visitId,photoToken,category:photo.category},index+1,phone,pin);
+      console.info('[OFRESH FILER PERF]',{phase:'background-photo-uploaded',photo:index+1,total:photos.length});
+    }
+  };
+  try{
+    await Promise.all(Array.from({length:Math.min(3,photos.length)},()=>worker()));
+    const finalized=await api({action:'filerFinalizePhotoUploads',telefon:phone,pin,visitId,photoToken,photos:JSON.stringify(uploads)});
+    if(!finalized||finalized.success!==true||Number(finalized.uploaded||0)<photos.length)throw new Error(finalized?.error||'Supabase nu a confirmat toate fotografiile.');
+    console.info('[OFRESH FILER PERF]',{phase:'background-photos-finalized',uploaded:finalized.uploaded,total:photos.length,durationMs:Math.round(performance.now()-started)});
+    msg('Fotografiile interventiei au fost salvate cu succes ('+finalized.uploaded+'/'+photos.length+').',true);
+    if(window.__filerPendingPhotoJobs)delete window.__filerPendingPhotoJobs[visitId];
+  }catch(e){
+    console.error('[OFRESH FILER PHOTO BACKGROUND]',{visitId,error:String(e?.message||e)});
+    msg('ATENTIE: interventia este salvata, dar fotografiile nu au fost confirmate. Nu inchide aplicatia; contacteaza administratorul. '+(e.message||''),false);
+  }finally{
+    window.__filerPhotoUploadsInProgress=Math.max(0,(window.__filerPhotoUploadsInProgress||1)-1);
+  }
 }
 async function filerSaveVisit(row){
   if(!filerSession)return;
@@ -4532,35 +4563,30 @@ async function filerSaveVisit(row){
       window.__filerPendingVisitSave={signature:payloadSignature,requestId:crypto.randomUUID(),photoToken:crypto.randomUUID()};
     }
     const pending=window.__filerPendingVisitSave;
-    saved=await api({action:'filerSaveVisit',telefon:filerSession.phone,pin:filerSession.pin,...visitPayload,requestId:pending.requestId,photoToken:pending.photoToken});
+    const phone=filerSession.phone,pin=filerSession.pin;
+    saved=await api({action:'filerSaveVisit',telefon:phone,pin,...visitPayload,requestId:pending.requestId,photoToken:pending.photoToken});
     if(!saved||saved.success!==true||!saved.visitId||!saved.photoToken)throw new Error(saved?.error||'Supabase nu a confirmat salvarea interventiei.');
     visitSaved=true;
     console.info('[OFRESH FILER PERF]',{phase:'visit-record-saved',durationMs:Math.round(performance.now()-visitStarted),photosSelected:photos.length});
-    if(photos.length){
-      msg('Interventia este salvata. Se incarca fotografiile; nu inchide aplicatia...',true);
-      const uploads=[];
-      for(let index=0;index<photos.length;index++){
-        const photo=photos[index];
-        const uploaded=await filerPreparePhotoUpload(photo.file,{visitId:saved.visitId,photoToken:saved.photoToken,category:photo.category},index+1);
-        uploads.push(uploaded);
-        msg('Fotografii incarcate: '+uploads.length+'/'+photos.length+'. Se finalizeaza salvarea...',true);
-      }
-      const finalized=await api({action:'filerFinalizePhotoUploads',telefon:filerSession.phone,pin:filerSession.pin,visitId:saved.visitId,photoToken:saved.photoToken,photos:JSON.stringify(uploads)});
-      if(!finalized||finalized.success!==true||Number(finalized.uploaded||0)<photos.length)throw new Error(finalized?.error||'Supabase nu a confirmat toate fotografiile.');
-      console.info('[OFRESH FILER PERF]',{phase:'photos-finalized',uploaded:finalized.uploaded,total:photos.length});
-    }
     window.__filerPendingVisitSave=null;
-    const totalMs=Math.round(performance.now()-saveStarted);
-    console.info('[OFRESH FILER PERF]',{phase:'visit-and-photos-saved',totalMs,photosSelected:photos.length});
     closeModal();
     filerOpenMachine(row);
-    msg(photos.length?'Interventia si toate fotografiile au fost salvate.':'Interventia a fost salvata.',true);
+    const totalMs=Math.round(performance.now()-saveStarted);
+    console.info('[OFRESH FILER PERF]',{phase:'visit-confirmed-ui-released',totalMs,photosSelected:photos.length});
+    if(photos.length){
+      msg('Interventia este salvata. Fotografiile se incarca in fundal; poti continua la urmatorul aparat. Nu inchide aplicatia si nu te deconecta pana la confirmarea fotografiilor.',true);
+      window.__filerPendingPhotoJobs=window.__filerPendingPhotoJobs||{};
+      window.__filerPendingPhotoJobs[saved.visitId]=true;
+      void filerUploadVisitPhotosInBackground(photos,saved.visitId,saved.photoToken,phone,pin);
+    }else{
+      msg('Interventia a fost salvata.',true);
+    }
     return;
   }catch(e){
     console.error('[OFRESH FILER SAVE]',{visitSaved,error:String(e?.message||e)});
     if(visitSaved){
       if(btn){btn.disabled=false;btn.textContent='Reincearca salvarea';}
-      msg('Interventia este salvata, dar fotografiile nu sunt confirmate: '+(e.message||'eroare')+'. Formularul ramane deschis; apasa din nou pentru reincercare fara dublarea interventiei.',false);
+      msg('Interventia este salvata, dar fotografiile nu sunt confirmate: '+(e.message||'eroare')+'.',false);
     }else{
       if(btn){btn.disabled=false;btn.textContent='Salveaza interventia';}
       msg(e.message||'Nu am putut salva interventia.',false);
@@ -4569,6 +4595,7 @@ async function filerSaveVisit(row){
 }
 
 function logoutFiler(){
+  if((window.__filerPhotoUploadsInProgress||0)>0){msg('Fotografiile interventiilor inca se incarca. Deconectarea este blocata pana la confirmarea lor.',false);return;}
   ofreshMobileSessionToken="";try{localStorage.removeItem("ofresh_mobile_session_token");}catch{}
   filerSession=null;filerState={locations:[],totalLocations:0,totalMachines:0,allowedZones:[],allowedEquipmentTypes:[]};filerView='home';filerSelectedLocationKey='';filerSelectedMachineRow=0;filerSearchTerm='';
   filerRestoreAppShell();
