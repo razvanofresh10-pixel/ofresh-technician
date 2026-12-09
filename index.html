@@ -4349,7 +4349,7 @@ function filerStartVisit(row){
   const checks=tasks.map((t,i)=>`<label class="checkRow"><input type="checkbox" id="filerTask${i}" value="${esc(t)}">${esc(t)}</label>`).join('');
   const serviceBody=`<div class="grid"><div class="field"><span>Client</span><div class="notice">${esc(found.location.Client||'')}</div></div><div class="field"><span>Espressor</span><div class="notice">${esc(found.machine['Tip aparat']||found.machine.Model||'')} · ${esc(found.machine['Serie Aparat']||'Fara serie')}</div></div>${inputField('Data interventiei','filerDate',new Date().toISOString().slice(0,10),'date')}<label class="field wide"><span>Operatiuni efectuate</span><div class="checkList">${checks}</div></label>
   <div class="field wide"><span>Aviz marfa (maximum 1 fotografie)</span><label class="secondaryButton" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">📄 Adauga aviz<input id="filerAvizInput" type="file" accept="image/*" capture="environment" style="display:none"></label><div id="filerAvizPreview" class="small" style="margin-top:6px">Nicio fotografie selectata.</div></div>
-  <div class="field wide"><span>Fotografii aparat dupa curatare (maximum 4 – camera directa V13)</span><button id="filerOpenCameraBtn" class="secondaryButton" type="button" onclick="filerOpenAfterCamera()" style="display:inline-flex;align-items:center;gap:8px">📷 CAMERA DIRECTA – FA FOTOGRAFIE (V13)</button><div id="filerAfterPhotoCount" class="small" style="margin-top:6px">0/4 fotografii facute</div><div id="filerAfterPreview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:8px"></div><small class="hint">Se deschide direct camera din telefon. Nu se poate selecta din galerie. Poti face fotografiile succesiv, pana la maximum 4.</small></div>
+  <div class="field wide"><span>Fotografii aparat dupa curatare (maximum 4)</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="filerOpenCameraBtn" class="secondaryButton" type="button" onclick="filerOpenAfterCamera()" style="display:inline-flex;align-items:center;gap:8px">📷 Deschide camera</button><label class="secondaryButton" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">🖼️ Adauga fotografii<input id="filerAfterPhotoFiles" type="file" accept="image/*" capture="environment" multiple style="display:none"></label></div><div id="filerAfterPhotoCount" class="small" style="margin-top:6px">0/4 fotografii facute</div><div id="filerAfterPreview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;margin-top:8px"></div><small class="hint">Poti face fotografii succesive cu camera sau poti selecta mai multe fotografii din telefon. Se pastreaza impreuna cu avizul de marfa.</small></div>
   ${inputField('Observatii','filerObs','','text',true)}</div>`;
   const previousDialog=document.getElementById('filerServiceDialog');if(previousDialog)previousDialog.remove();
   const serviceDialog=document.createElement('dialog');serviceDialog.id='filerServiceDialog';
@@ -4383,6 +4383,23 @@ function filerStartVisit(row){
   // fara selector de galerie/fisiere. Fiecare captura se adauga listei existente.
   const afterCount=document.getElementById('filerAfterPhotoCount');
   if(afterCount)afterCount.textContent='0/4 fotografii facute';
+  const afterFiles=document.getElementById('filerAfterPhotoFiles');
+  afterFiles?.addEventListener('change',()=>{
+    const current=window.__filerAfterPhotos||[];
+    const selected=[...(afterFiles.files||[])].filter(file=>String(file.type||'').startsWith('image/'));
+    for(const file of selected){
+      const duplicate=current.some(existing=>existing.name===file.name&&existing.size===file.size&&existing.lastModified===file.lastModified);
+      if(!duplicate&&current.length<4)current.push(file);
+    }
+    window.__filerAfterPhotos=current.slice(0,4);
+    afterFiles.value='';
+    filerRenderAfterPhotoPreviews();
+    const count=window.__filerAfterPhotos.length;
+    if(afterCount)afterCount.textContent=count+'/4 fotografii facute';
+    const cameraCount=document.getElementById('filerCameraCounter');
+    if(cameraCount)cameraCount.textContent=count+'/4 fotografii';
+    if(selected.length>0&&count===4)msg('Ai atins limita de 4 fotografii pentru aparat.',true);
+  });
 }
 async function filerOpenAfterCamera(){
   const current=window.__filerAfterPhotos||[];
