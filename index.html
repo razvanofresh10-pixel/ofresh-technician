@@ -4514,8 +4514,15 @@ async function filerPreparePhotoUpload(file,meta,index){
   const base64=prepared.dataUrl.split(',')[1]||'';
   if(!base64)throw new Error('Fotografia nu a putut fi pregatita pentru incarcare.');
   const uploadId=meta.uploadId;
-  const result=await api({action:'filerUploadPhotoDirect',visitId:meta.visitId,photoToken:meta.photoToken,uploadId:uploadId,photoIndex:index,category:meta.category,fileName:prepared.fileName,mimeType:prepared.mimeType,base64:base64});
-  if(!result||result.success!==true||!result.photo)throw new Error('Supabase nu a confirmat salvarea fotografiei '+index+'.');
+  let result=null,lastError=null;
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      result=await api({action:'filerUploadPhotoDirect',visitId:meta.visitId,photoToken:meta.photoToken,uploadId:uploadId,photoIndex:index,category:meta.category,fileName:prepared.fileName,mimeType:prepared.mimeType,base64:base64});
+      if(!result||result.success!==true||!result.photo)throw new Error((result&&result.error)||'Supabase nu a confirmat salvarea fotografiei '+index+'.');
+      lastError=null;break;
+    }catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));}
+  }
+  if(lastError)throw lastError;
   console.info('[OFRESH FILER PERF]',{phase:'photo-direct-upload-confirmed',durationMs:Math.round(performance.now()-photoStarted),photoIndex:index,bytes:Math.round(base64.length*0.75)});
   return {uploadId:uploadId,photoIndex:index,confirmed:true};
 }
