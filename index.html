@@ -1381,12 +1381,26 @@ async function loginTechnician(){
     const auth=await ofreshSupabaseMobileLogin(phone,pin);
     const t=auth.profile||{};
     const resolvedName=t.nume||t.Nume||t.name||t.full_name||"";
+    const actualRole=String(t.rol||"").trim().toLowerCase();
+    commercialSession=null;adminSession=null;
+    document.getElementById("techLoginScreen")?.remove();
+    document.body.classList.remove("techLoginActive");
+    if(actualRole==="filer"){
+      techSession=null;
+      filerSession={id:t.id||"",name:String(resolvedName||"Filer").trim(),phone:t.telefon||phone,pin:"",zones:[],equipmentTypes:[]};
+      try{localStorage.removeItem("ofresh_tech_session");}catch(e){}
+      const data=await api({action:"filerData"});
+      if(!data||data.success!==true||!Array.isArray(data.locations))throw new Error(data?.error||"Nu am putut incarca locatiile alocate contului Filer.");
+      filerSession.zones=data.allowedZones||[];
+      filerSession.equipmentTypes=data.allowedEquipmentTypes||[];
+      filerState=data;filerView="home";filerSelectedLocationKey="";filerSelectedMachineRow=0;filerSearchTerm="";
+      filerApplyDedicatedShell();showFilerCurrentView();return true;
+    }
     techSession={id:t.id||"",name:String(resolvedName||"Tehnician").trim(),phone:t.telefon||phone};
-    filerSession=null;commercialSession=null;adminSession=null;
+    filerSession=null;
     try{localStorage.setItem("ofresh_tech_session",JSON.stringify(techSession));}catch(e){}
     techView="home";technicianDataLoading=true;
-    console.info("[OFRESH SUPABASE]",{phase:"mobile-login",role:t.rol||"tehnician",hasName:!!techSession.name});
-    document.getElementById("techLoginScreen")?.remove();document.body.classList.remove("techLoginActive");
+    console.info("[OFRESH SUPABASE]",{phase:"mobile-login",role:actualRole||"tehnician",hasName:!!techSession.name});
     showTechnicianHome();load(true);return true;
   }catch(e){showTechError(e.message||"Nu am putut valida accesul Tehnician.");return false;}
 }
