@@ -4525,44 +4525,42 @@ async function filerSaveVisit(row){
     const visitStarted=performance.now();
     const selectedMachine=filerFindMachine(row)?.machine;
     const machineId=String(selectedMachine?.['ID Aparat']||selectedMachine?.id||selectedMachine?.id_aparat||'').trim();
-    saved=await api({action:'filerSaveVisit',telefon:filerSession.phone,pin:filerSession.pin,machineRow:Number.isFinite(Number(row))?Number(row):undefined,machineId:machineId||undefined,data:v('filerDate'),tasks:JSON.stringify(tasks),observatii:v('filerObs'),photoCount:photos.length});
-    if(!saved||saved.success!==true)throw new Error(saved?.error||'Interventia nu a putut fi salvata.');
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(machineId))throw new Error('Nu am identificat ID-ul Supabase al espressorului. Reincarca lista si incearca din nou.');
+    const visitPayload={machineId,data:v('filerDate'),tasks:JSON.stringify(tasks),observatii:v('filerObs'),photoCount:photos.length};
+    const payloadSignature=JSON.stringify({formId:window.__filerServiceFormId||'',payload:visitPayload});
+    if(!window.__filerPendingVisitSave||window.__filerPendingVisitSave.signature!==payloadSignature){
+      window.__filerPendingVisitSave={signature:payloadSignature,requestId:crypto.randomUUID(),photoToken:crypto.randomUUID()};
+    }
+    const pending=window.__filerPendingVisitSave;
+    saved=await api({action:'filerSaveVisit',telefon:filerSession.phone,pin:filerSession.pin,...visitPayload,requestId:pending.requestId,photoToken:pending.photoToken});
+    if(!saved||saved.success!==true||!saved.visitId||!saved.photoToken)throw new Error(saved?.error||'Supabase nu a confirmat salvarea interventiei.');
     visitSaved=true;
     console.info('[OFRESH FILER PERF]',{phase:'visit-record-saved',durationMs:Math.round(performance.now()-visitStarted),photosSelected:photos.length});
-    // Nu asteptam fotografiile pentru a elibera formularul: interventia este deja salvata.
+    if(photos.length){
+      msg('Interventia este salvata. Se incarca fotografiile; nu inchide aplicatia...',true);
+      const uploads=[];
+      for(let index=0;index<photos.length;index++){
+        const photo=photos[index];
+        const uploaded=await filerPreparePhotoUpload(photo.file,{visitId:saved.visitId,photoToken:saved.photoToken,category:photo.category},index+1);
+        uploads.push(uploaded);
+        msg('Fotografii incarcate: '+uploads.length+'/'+photos.length+'. Se finalizeaza salvarea...',true);
+      }
+      const finalized=await api({action:'filerFinalizePhotoUploads',telefon:filerSession.phone,pin:filerSession.pin,visitId:saved.visitId,photoToken:saved.photoToken,photos:JSON.stringify(uploads)});
+      if(!finalized||finalized.success!==true||Number(finalized.uploaded||0)<photos.length)throw new Error(finalized?.error||'Supabase nu a confirmat toate fotografiile.');
+      console.info('[OFRESH FILER PERF]',{phase:'photos-finalized',uploaded:finalized.uploaded,total:photos.length});
+    }
+    window.__filerPendingVisitSave=null;
+    const totalMs=Math.round(performance.now()-saveStarted);
+    console.info('[OFRESH FILER PERF]',{phase:'visit-and-photos-saved',totalMs,photosSelected:photos.length});
     closeModal();
     filerOpenMachine(row);
-    msg('Interventia a fost salvata. Poti continua cu urmatorul aparat; fotografiile se incarca in fundal.',true);
-    if(photos.length){
-      (async()=>{
-        let uploads=[],errors=[];
-        for(let offset=0;offset<photos.length;offset+=2){
-          const batch=photos.slice(offset,offset+2);
-          const results=await Promise.all(batch.map(async(photo,j)=>{
-            const index=offset+j+1;
-            try{return await filerPreparePhotoUpload(photo.file,{visitId:saved.visitId,photoToken:saved.photoToken,category:photo.category},index);}
-            catch(e){errors.push((photo.category==='Aviz marfa'?'Aviz: ':'Fotografie '+index+': ')+(e.message||'eroare'));return null;}
-          }));
-          uploads.push(...results.filter(Boolean));
-        }
-        if(uploads.length){
-          const finalized=await api({action:'filerFinalizePhotoUploads',telefon:filerSession.phone,pin:filerSession.pin,visitId:saved.visitId,photoToken:saved.photoToken,photos:JSON.stringify(uploads)});
-          if(!finalized||finalized.success!==true)throw new Error(finalized?.error||'Fotografiile nu au putut fi finalizate.');
-        }
-        console.info('[OFRESH FILER PERF]',{phase:'background-photos-complete',uploaded:uploads.length,total:photos.length,errors:errors.length});
-        if(errors.length)msg('Interventia este salvata. Fotografii incarcate: '+uploads.length+'/'+photos.length+'. '+errors.join(' '),false);
-      })().catch(e=>{console.error('[OFRESH FILER PHOTO]',e);msg('Interventia este salvata, dar fotografiile nu au putut fi finalizate: '+(e.message||'eroare'),false);});
-    }
-    const totalMs=Math.round(performance.now()-saveStarted);
-    console.info('[OFRESH FILER PERF]',{phase:'visit-saved-ui-released',totalMs:totalMs,photosSelected:photos.length});
+    msg(photos.length?'Interventia si toate fotografiile au fost salvate.':'Interventia a fost salvata.',true);
     return;
   }catch(e){
-    if(btn){btn.disabled=true;btn.textContent='Interventie salvata';}
+    console.error('[OFRESH FILER SAVE]',{visitSaved,error:String(e?.message||e)});
     if(visitSaved){
-      closeModal();
-      console.error('[OFRESH FILER PERF]',{phase:'visit-photo-workflow-partial-failure',totalMs:Math.round(performance.now()-saveStarted),error:String(e?.message||e)});
-      msg('Interventia este salvata, dar fotografiile nu au fost toate finalizate: '+(e.message||'eroare'),false);
-      try{filerOpenMachine(row)}catch(_){}
+      if(btn){btn.disabled=false;btn.textContent='Reincearca salvarea';}
+      msg('Interventia este salvata, dar fotografiile nu sunt confirmate: '+(e.message||'eroare')+'. Formularul ramane deschis; apasa din nou pentru reincercare fara dublarea interventiei.',false);
     }else{
       if(btn){btn.disabled=false;btn.textContent='Salveaza interventia';}
       msg(e.message||'Nu am putut salva interventia.',false);
