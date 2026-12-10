@@ -4623,7 +4623,7 @@ function espressoInterventionsPage(){
     let location=locations.find(l=>locationIds.includes(String(l['ID Locatie']||l.idLocatie||l['ID Client']||l.idClient||l.id||'').trim()));
     const client=normCityLookup(r.Client||r.client||r.Locatie||r.locatie||machineClient(machine||{}));
     const address=normCityLookup(r.Adresa||r.adresa||machine?.Adresa||machine?.adresa);
-    if(!location&&address)location=locations.find(l=>normCityLookup(l.Adresa||l.adresa)===address&&(!client||normCityLookup(clientName(l))===client));
+    if((!location||!String(location.Oras||location.oras||'').trim())&&address)location=locations.find(l=>normCityLookup(l.Adresa||l.adresa)===address&&(!client||normCityLookup(clientName(l))===client)&&String(l.Oras||l.oras||'').trim());
     if(!location&&client){
       const matches=locations.filter(l=>normCityLookup(clientName(l))===client&&String(l.Oras||l.oras||'').trim());
       const cities=[...new Set(matches.map(l=>String(l.Oras||l.oras).trim()))];
