@@ -2646,7 +2646,39 @@ function interventionsPage(){
    return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td></tr>`;
  }).join("")}</tbody></table></div>${ofreshPager("changeInterventionPage",ofreshInterventionPage,sorted.length)}`:(!interventionsLoaded?'<div class="emptyState">Se incarca istoricul interventiilor...</div>':'<div class="emptyState">Nu exista interventii inregistrate.</div>')}</section>`;
 }
-function filtersPage(){const filtersLoaded=typeof ofreshLoadedSheets!=="undefined" && ofreshLoadedSheets.has("Filtre");const rows=(db.Filtre||[]).filter(matches);const machineIndex=new Map((db.Aparate||[]).map(x=>[String(machineId(x)),x]));const clientIndex=new Map((db.Clienti||[]).map(x=>[String(clientId(x)),x]));document.getElementById("app").innerHTML=pageHero("MENTENANTA","Filtre","Urmarirea schimburilor si a termenelor pentru filtre",`<button class="primaryButton" onclick="openFilter()">+ Adauga filtru</button>`)+`<section class="panel"><div class="panelHeader"><div><h3>Monitorizare filtre</h3><p>${rows.length} filtre inregistrate</p></div></div>${rows.length?`<div class="tableWrap"><table class="table"><thead><tr><th>Aparat</th><th>Client</th><th>Zona</th><th>Tip filtru</th><th>Montat la</th><th>Scadenta</th><th>Status</th></tr></thead><tbody>${rows.map(f=>{const d=f["Data urmatoarei schimbari"]||f.scadenta||f.urmatorSchimb||"";const s=soonDate(d);const m=machineIndex.get(String(f["ID Aparat"]||f.aparatId||""));const c=clientIndex.get(String(f["ID Locatie"]||f["ID Client"]||""));return `<tr><td>${esc(machineLabel(m||{})||f.Aparat||f.aparat||f["ID Aparat"]||f.aparatId||"")}</td><td>${esc(c?clientName(c):(f.Client||f.client||f.Locatie||f.locatie||""))}</td><td>${esc(machineFloor(m||{})||f.Zona||f.zona||"")}</td><td>${esc(f["Tip filtru"]||f.tipFiltru||f.tip||"")}</td><td>${esc(f["Data montare"]||f.montat||f.dataSchimbare||"")}</td><td>${esc(d)}</td><td><span class="badge ${s?"warningBadge":""}">${s?"NECESITA ATENTIE":"OK"}</span></td></tr>`}).join("")}</tbody></table></div>`:(!filtersLoaded?'<div class="emptyState">Se incarca evidenta filtrelor...</div>':'<div class="emptyState">Nu exista filtre montate/inregistrate. Stocul disponibil este afisat separat in modulul Stoc.</div>')}</section>`}
+function filterDueDate(f){return f["Data urmatoarei schimbari"]||f.data_urmatoarei_schimbari||f.urmatoarea_schimbare||f.scadenta||f.urmatorSchimb||""}
+function filterDaysUntil(value){if(!value)return null;const p=String(value).slice(0,10).split("-");if(p.length!==3)return null;const due=Date.UTC(Number(p[0]),Number(p[1])-1,Number(p[2]));if(!Number.isFinite(due))return null;const n=new Date();const today=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate());return Math.round((due-today)/86400000)}
+function filtersPage(){
+ const filtersLoaded=typeof ofreshLoadedSheets!=="undefined"&&ofreshLoadedSheets.has("Filtre");
+ const allRows=Array.isArray(db.Filtre)?db.Filtre:[],rows=allRows.filter(matches);
+ const machineIndex=new Map((db.Aparate||[]).map(x=>[String(machineId(x)),x]));
+ const clientRows=db.Clienti||db.Locatii||[];
+ const clientIndex=new Map(clientRows.map(x=>[String(clientId(x)),x]));
+ const dueRows=allRows.map(f=>({f:f,d:filterDueDate(f),days:filterDaysUntil(filterDueDate(f))})).filter(x=>x.days!==null&&x.days<=15).sort((a,b)=>a.days-b.days);
+ const overdue=dueRows.filter(x=>x.days<0).length,upcoming=dueRows.filter(x=>x.days>=0).length;
+ const alertRows=dueRows.map(x=>{
+  const f=x.f,m=machineIndex.get(String(f["ID Aparat"]||f.aparat_id||f.aparatId||""));
+  const c=clientIndex.get(String(f["ID Locatie"]||f.locatie_id||f["ID Client"]||f.client_id||""));
+  const status=x.days<0?"DEPASITA":x.days===0?"ASTAZI":"IN "+x.days+" ZILE";
+  const machine=machineLabel(m||{})||f.Aparat||f.aparat||f.cod_ofresh||f["ID Aparat"]||"";
+  const client=c?clientName(c):(f.Client||f.client||f.Locatie||f.locatie||"");
+  const city=(m&&(m.Oras||m.oras))||(c&&(c.Oras||c.oras))||f.Oras||f.oras||"";
+  return "<tr><td>"+esc(machine)+"</td><td>"+esc(client)+"</td><td>"+esc(city)+"</td><td>"+esc(f["Tip filtru"]||f.tip_filtru||f.tipFiltru||f.tip||"")+"</td><td>"+esc(x.d)+"</td><td><span class='badge warningBadge'>"+status+"</span></td></tr>";
+ }).join("");
+ const alertPanel="<section class='panel' style='border-color:#e7cfa0'><div class='panelHeader'><div><h3>🔔 Alerte schimbare filtre</h3><p>Filtre cu scadenta depasita sau in urmatoarele 15 zile.</p></div><span class='countBadge'>"+dueRows.length+" alerte</span></div>"+
+ "<div class='reportGrid'><div class='reportCard'><span>Scadente depasite</span><strong style='color:#a32920'>"+overdue+"</strong><small>necesita verificare</small></div><div class='reportCard'><span>Scadente in 15 zile</span><strong>"+upcoming+"</strong><small>planificare interventie</small></div></div>"+
+ (dueRows.length?"<div class='tableWrap'><table class='table'><thead><tr><th>Aparat</th><th>Client</th><th>Oras</th><th>Tip filtru</th><th>Scadenta</th><th>Status</th></tr></thead><tbody>"+alertRows+"</tbody></table></div>":"<div class='emptyState'>Nu exista filtre scadente in urmatoarele 15 zile.</div>")+
+ "<div class='notice' style='margin-top:12px'><strong>Destinatari notificari:</strong> razvan.moise@ofresh.ro · florin.onea@ofresh.ro · costel.cristache@ofresh.ro<br><span class='small'>Testul Outlook a fost confirmat. Trimiterea automata direct din serverul aplicatiei necesita configurarea autorizarii Microsoft Graph in Supabase.</span></div></section>";
+ const tableRows=rows.map(f=>{
+  const d=filterDueDate(f),days=filterDaysUntil(d);
+  const m=machineIndex.get(String(f["ID Aparat"]||f.aparat_id||f.aparatId||""));
+  const c=clientIndex.get(String(f["ID Locatie"]||f.locatie_id||f["ID Client"]||f.client_id||""));
+  const status=days!==null&&days<0?"DEPASITA":days!==null&&days<=15?"NECESITA ATENTIE":"OK";
+  return "<tr><td>"+esc(machineLabel(m||{})||f.Aparat||f.aparat||f["ID Aparat"]||f.aparatId||"")+"</td><td>"+esc(c?clientName(c):(f.Client||f.client||f.Locatie||f.locatie||""))+"</td><td>"+esc(machineFloor(m||{})||f.Zona||f.zona||"")+"</td><td>"+esc(f["Tip filtru"]||f.tip_filtru||f.tipFiltru||f.tip||"")+"</td><td>"+esc(d)+"</td><td><span class='badge "+(days!==null&&days<=15?"warningBadge":"")+"'>"+status+"</span></td></tr>";
+ }).join("");
+ const mainTable=rows.length?"<div class='tableWrap'><table class='table'><thead><tr><th>Aparat</th><th>Client</th><th>Zona</th><th>Tip filtru</th><th>Montat la</th><th>Scadenta</th><th>Status</th></tr></thead><tbody>"+tableRows+"</tbody></table></div>":(!filtersLoaded?"<div class='emptyState'>Se incarca evidenta filtrelor...</div>":"<div class='emptyState'>Nu exista filtre montate/inregistrate. Stocul disponibil este afisat separat in modulul Stoc.</div>");
+ document.getElementById("app").innerHTML=pageHero("MENTENANTA","Filtre","Urmarirea schimburilor si a termenelor pentru filtre",'<button class="primaryButton" onclick="openFilter()">+ Adauga filtru</button>')+alertPanel+"<section class='panel'><div class='panelHeader'><div><h3>Monitorizare filtre</h3><p>"+rows.length+" filtre inregistrate</p></div></div>"+mainTable+"</section>";
+}
 function stockGroups(){
  const groups=new Map();
  (Array.isArray(db.Stoc)?db.Stoc:[]).forEach(s=>{
