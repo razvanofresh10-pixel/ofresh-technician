@@ -2524,7 +2524,7 @@ async function exportCommercialWorkbook(){
     }
     XLSX.utils.book_append_sheet(wb,wsA,"Aparate active");
     XLSX.utils.book_append_sheet(wb,wsF,"Schimbari filtre");
-    XLSX.utils.book_append_sheet(wb,wsI,"Istoric interventii");
+    XLSX.utils.book_append_sheet(wb,wsI,"Export interventii purificatoare");
     let espressoCount=0;
     if(includeEspresso){
       const espressoRows=(commercialEspressoHistory||[]).map(r=>({...r}));
