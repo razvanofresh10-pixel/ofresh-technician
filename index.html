@@ -2166,6 +2166,15 @@ function commercialMachineVisible(m){return !!adminSession || machineIsActiveFor
 function commercialFilteredRows(){const term=String(searchTerm||"").trim().toLowerCase();return (commercialDb.Aparate||[]).filter(r=>commercialMachineVisible(r)).filter(r=>{const hay=Object.values(r||{}).join(" ").toLowerCase();const county=commercialCountyForMachine(r);return (!term||hay.includes(term))&&(!commercialCounty||normalizeCounty(county)===normalizeCounty(commercialCounty));});}
 function commercialMachineForIntervention(i){const machines=commercialDb.Aparate||[];const keys=[i&&i["ID Aparat"],i&&i.aparatId,i&&i.Aparat,i&&i.aparat,i&&i["Cod OFRESH"],i&&i.codOfresh,i&&i["Serie Aparat"],i&&i.Serie,i&&i.serie].map(v=>String(v||"").trim()).filter(Boolean);let m=machines.find(x=>keys.includes(String(x["ID Aparat"]||x.id||"").trim()));if(m)return m;m=machines.find(x=>keys.includes(String(machineCode(x)||"").trim())||keys.includes(String(x["Serie Aparat"]||x.Serie||x.serie||"").trim()));if(m)return m;const client=String(i&&(i.Client||i.client||i.Locatie||i.locatie)||"").trim().toLowerCase();return client?(machines.find(x=>String(machineClient(x)||"").trim().toLowerCase()===client)||{}):{};}
 function commercialInterventionRows(){const term=String(searchTerm||"").trim().toLowerCase();return (commercialDb.Interventii||[]).filter(i=>{const machine=commercialMachineForIntervention(i),loc=commercialFindLocationForMachine(machine);const hay=[i.Data||i.data||"",i.Aparat||i.aparat||i["ID Aparat"]||"",i.Client||i.client||i.Locatie||i.locatie||machineClient(machine),i.Tehnician||i.tehnician||"",i["Tip interventie"]||i.tipInterventie||"",i.Operatiuni||i.operatiuni||i["Operatiuni efectuate"]||"",i["Tip filtru"]||i.tipFiltru||"",machineCode(machine),machine["Serie Aparat"]||machine.Serie||machine.serie||""].join(" ").toLowerCase();const county=String(i.Judet||i.judet||i.County||i.county||commercialCountyForMachine(machine)||loc.Judet||loc.judet||"").trim();return (!term||hay.includes(term))&&(!commercialCounty||normalizeCounty(county)===normalizeCounty(commercialCounty));});}
+function commercialMachineClient(m){
+  const direct=String(m?.Client||m?.client||m?.Locatie||m?.locatie||m?.numeLocatie||m?.["Nume locatie"]||"").trim();
+  if(direct)return direct;
+  const ids=[m?.["ID Client"],m?.idClient,m?.["ID Locatie"],m?.idLocatie,m?.client_id,m?.locatie_id].map(v=>String(v||"").trim()).filter(Boolean);
+  if(!ids.length)return "";
+  const records=[...(commercialDb.Locatii||[]),...(commercialDb.Clienti||[])];
+  const found=records.find(x=>ids.includes(String(clientId(x)||x["ID Locatie"]||x["ID Client"]||x.id||"").trim()));
+  return found?String(clientName(found)||found["Nume locatie"]||found.Client||found.client||"").trim():"";
+}
 function commercialFilterRows(){
   const term=String(searchTerm||"").trim().toLowerCase();
   return (commercialDb.Filtre||[]).map(f=>{
@@ -2179,7 +2188,7 @@ function commercialFilterRows(){
   }).filter(x=>{
     const f=x.f||{},m=x.machine||{},loc=x.loc||{};
     if(!x.machine) return false;
-    const hay=[machineClient(m),machineType(m),m["Serie Aparat"]||m.Serie||m.serie||"",m["Cod OFRESH"]||"",f["Tip filtru"]||f.tipFiltru||"",f["Data montare"]||"",f["Data urmatoarei schimbari"]||"",m.Adresa||"",m.Zona||"",m.Oras||loc.Oras||"",commercialCountyForMachine(m)||loc.Judet||""].join(" ").toLowerCase();
+    const hay=[commercialMachineClient(m)||machineClient(m),machineType(m),m["Serie Aparat"]||m.Serie||m.serie||"",m["Cod OFRESH"]||"",f["Tip filtru"]||f.tipFiltru||"",f["Data montare"]||"",f["Data urmatoarei schimbari"]||"",m.Adresa||"",m.Zona||"",m.Oras||loc.Oras||"",commercialCountyForMachine(m)||loc.Judet||""].join(" ").toLowerCase();
     const county=commercialCountyForMachine(m)||String(f.Judet||f.judet||loc.Judet||loc.judet||"").trim();
     return (!term||hay.includes(term))&&(!commercialCounty||normalizeCounty(county)===normalizeCounty(commercialCounty));
   });
@@ -2257,7 +2266,7 @@ function commercialFilters(){
      <button class="secondaryButton" onclick="commercialClearFilters()">Sterge filtrele</button>
    </div></div>
    ${rows.length?`<div class="tableWrap"><table class="machineTable"><thead><tr><th>Client</th><th>Aparat</th><th>Serie</th><th>Tip filtru</th><th>Data schimbare</th><th>Urmatoarea schimbare</th><th>Status</th></tr></thead><tbody>
-   ${rows.map(x=>{const f=x.f||{},m=x.machine||{};const next=f["Data urmatoarei schimbari"]||f.scadenta||f.urmatorSchimb||"";let status="OK";if(!next)status="FARA SCADENTA";else if(!isNaN(new Date(next).getTime())&&new Date(next)<new Date())status="EXPIRAT";else if(!isNaN(new Date(next).getTime())&&Math.ceil((new Date(next)-new Date())/86400000)<=30)status="ATENTIE";return `<tr><td>${esc(machineClient(m))}</td><td><strong>${esc(machineType(m))}</strong></td><td>${esc(m["Serie Aparat"]||m.Serie||m.serie||"")}</td><td>${esc(f["Tip filtru"]||f.tipFiltru||f.tip||"-")}</td><td>${esc(f["Data montare"]||f.montat||f.dataSchimbare||"-")}</td><td>${esc(next||"-")}</td><td><span class="badge ${status!=="OK"?"warningBadge":""}">${status}</span></td></tr>`}).join("")}
+   ${rows.map(x=>{const f=x.f||{},m=x.machine||{};const next=f["Data urmatoarei schimbari"]||f.scadenta||f.urmatorSchimb||"";let status="OK";if(!next)status="FARA SCADENTA";else if(!isNaN(new Date(next).getTime())&&new Date(next)<new Date())status="EXPIRAT";else if(!isNaN(new Date(next).getTime())&&Math.ceil((new Date(next)-new Date())/86400000)<=30)status="ATENTIE";return `<tr><td>${esc(commercialMachineClient(m)||machineClient(m)||"-")}</td><td><strong>${esc(machineType(m))}</strong></td><td>${esc(m["Serie Aparat"]||m.Serie||m.serie||"")}</td><td>${esc(f["Tip filtru"]||f.tipFiltru||f.tip||"-")}</td><td>${esc(f["Data montare"]||f.montat||f.dataSchimbare||"-")}</td><td>${esc(next||"-")}</td><td><span class="badge ${status!=="OK"?"warningBadge":""}">${status}</span></td></tr>`}).join("")}
    </tbody></table></div>`:'<div class="emptyState">Nu exista schimburi de filtre pentru criteriile selectate.</div>'}
  </section>`;
 }
