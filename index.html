@@ -655,7 +655,7 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
 <button class="active" onclick="go('dashboard')"><span class="navIcon">D</span><span>Dashboard</span></button>
 <button onclick="go('clienti')"><span class="navIcon">C</span><span>Clienti</span></button>
 <button onclick="go('aparate')"><span class="navIcon">A</span><span>Aparate</span></button>
-<button onclick="go('interventii')"><span class="navIcon">I</span><span>Interventii</span></button>
+<button onclick="go('interventii')"><span class="navIcon">I</span><span>Interventii Purificatoare</span></button>
 <button onclick="go('filtre')"><span class="navIcon">F</span><span>Filtre</span></button>
 <button onclick="go('stoc')"><span class="navIcon">S</span><span>Stoc</span></button>
 <button onclick="go('tehnicieni')"><span class="navIcon">T</span><span>Tehnicieni</span></button>
@@ -745,7 +745,7 @@ async function ofreshSupabaseApi(action,payload={},role,retried=false){
   return data;
 }
 
-const pages={dashboard:"Dashboard",clienti:"Clienti",aparate:"Aparate",interventii:"Interventii",interventiiEspresso:"Service Espressoare",filtre:"Filtre",stoc:"Stoc",tehnicieni:"Tehnicieni",rapoarte:"Rapoarte",utilizatori:"Utilizatori",comercial:"Comercial",setari:"Setari"};
+const pages={dashboard:"Dashboard",clienti:"Clienti",aparate:"Aparate",interventii:"Interventii Purificatoare",interventiiEspresso:"Service Espressoare",filtre:"Filtre",stoc:"Stoc",tehnicieni:"Tehnicieni",rapoarte:"Rapoarte",utilizatori:"Utilizatori",comercial:"Comercial",setari:"Setari"};
 const icons={dashboard:"D",clienti:"C",aparate:"A",interventii:"I",interventiiEspresso:"☕",filtre:"F",stoc:"S",tehnicieni:"T",rapoarte:"R",utilizatori:"U",comercial:"💼",setari:"⚙"};
 const interventionTypes=["Igienizare","Schimbare filtru","Inlocuire piese","Verificare aparat / testare","Mentenanta 6 luni","Mentenanta 1 an","Interventie la cerere client","Alta interventie"];
 const filterTypes=["Brita","Oasis","BWT","FLUUX VH IEN 6000","Alt tip de filtru"];
@@ -2657,8 +2657,8 @@ function interventionsPage(){
  const historyPages=Math.max(1,Math.ceil(sorted.length/OFRESH_PAGE_SIZE));
  ofreshInterventionPage=Math.min(ofreshInterventionPage,historyPages-1);
  const visibleHistory=sorted.slice(ofreshInterventionPage*OFRESH_PAGE_SIZE,(ofreshInterventionPage+1)*OFRESH_PAGE_SIZE);
- document.getElementById("app").innerHTML=pageHero("SERVICE","Interventii","Istoricul lucrarilor si interventiilor tehnice",`<button class="primaryButton" onclick="openIntervention()">+ Inregistreaza interventie</button>`)+
- `<section class="panel"><div class="panelHeader"><div><h3>Istoric interventii</h3><p>${sorted.length} interventii</p></div><button class="secondaryButton" onclick="exportInvoice()">Export De facturat</button></div>${sorted.length?`<div class="tableWrap"><table class="table ofreshInterventionsTable"><thead><tr><th>Data</th><th>Aparat</th><th>Client</th><th>Tehnician</th><th>Tip interventie</th><th>Operatiuni</th><th>Filtru</th><th>Urmatoarea interventie</th><th>Facturare</th><th>Fotografii</th></tr></thead><tbody>${visibleHistory.map(i=>{
+ document.getElementById("app").innerHTML=pageHero("SERVICE","Interventii Purificatoare","Istoricul lucrarilor si interventiilor tehnice",`<button class="primaryButton" onclick="openIntervention()">+ Inregistreaza interventie</button>`)+
+ `<section class="panel"><div class="panelHeader"><div><h3>Istoric interventii purificatoare</h3><p>${sorted.length} interventii</p></div><button class="secondaryButton" onclick="exportInvoice()">Export De facturat</button></div>${sorted.length?`<div class="tableWrap"><table class="table ofreshInterventionsTable"><thead><tr><th>Data</th><th>Aparat</th><th>Client</th><th>Tehnician</th><th>Tip interventie</th><th>Operatiuni</th><th>Filtru</th><th>Urmatoarea interventie</th><th>Facturare</th><th>Fotografii</th></tr></thead><tbody>${visibleHistory.map(i=>{
    const m=machineFor(i), bill=i.deFacturat===true||i.solicitareClient===true||String(i["De facturat"]||"").toUpperCase()==="DA";
    const sf=i.tipFiltru||i["Tip filtru"]||"", next=i.urmatorSchimbFiltru||i["Urmator schimb"]||"";
    const id=norm(i["ID Interventie"]||i["ID interventie"]||i.ID||i.id);
