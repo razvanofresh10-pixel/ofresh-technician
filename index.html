@@ -3319,23 +3319,54 @@ function openIntervention(existing={}){
     if(/ion|oasis|brita|bwt|fluux|borg|water|apa|purificator/.test(details))return "Aparat de apa";
     return "";
   }
+  function currentInterventionMachine(){
+    const id=String(document.getElementById("f_aparatId")?.value||"").trim();
+    return id?(db.Aparate||[]).find(x=>String(machineId(x)).trim()===id):null;
+  }
+  function isFilterChangeDueForMachine(machine){
+    if(!machine)return false;
+    const id=String(machineId(machine)||"").trim();
+    const filter=(db.Filtre||[]).find(f=>String(f["ID Aparat"]||f.aparat_id||f.aparatId||"").trim()===id);
+    if(!filter)return false;
+    const due=filterDueDate(filter);
+    const days=filterDaysUntil(due);
+    // Afisam operatiunea doar daca termenul este scadent sau urmeaza in maximum 15 zile.
+    return days!==null&&days<=15;
+  }
+  function syncFilterChangeAvailability(machine){
+    const select=document.getElementById("f_tipInterventie");
+    if(!select)return;
+    const allowed=isFilterChangeDueForMachine(machine);
+    const option=[...select.options].find(o=>o.value==="Schimbare filtru");
+    if(option){option.hidden=!allowed;option.disabled=!allowed;}
+    if(!allowed&&select.value==="Schimbare filtru"){
+      select.value="";
+      toggleFilterFields();
+    }
+  }
   function renderInterventionOperations(category){
     const root=document.getElementById("interventionOperationsList");
     const hint=document.getElementById("interventionCategoryHint");
     if(!root)return;
     const selected=category||"";
-    const list=selected==="Espressor"?espressoOperations:(selected==="Aparat de apa"?waterOperations:[]);
+    const machine=currentInterventionMachine();
+    const filterDue=isFilterChangeDueForMachine(machine);
+    const source=selected==="Espressor"?espressoOperations:(selected==="Aparat de apa"?waterOperations:[]);
+    const list=source.filter(o=>o!=="Schimbare filtru"||filterDue);
     root.innerHTML=list.length?list.map((o,i)=>`<label class="checkRow"><input type="checkbox" id="op_${i}" value="${esc(o)}">${esc(o)}</label>`).join(""):'<span class="small">Selecteaza tipul aparatului pentru a afisa operatiunile.</span>';
-    if(hint)hint.innerHTML=selected==="Espressor"?'<span class="small">Sunt afisate doar operatiunile pentru espressoare.</span>':(selected==="Aparat de apa"?'<span class="small">Sunt afisate operatiunile existente pentru aparatele de apa.</span>':'');
+    if(hint){
+      const base=selected==="Espressor"?'<span class="small">Sunt afisate doar operatiunile pentru espressoare.</span>':(selected==="Aparat de apa"?'<span class="small">Sunt afisate operatiunile existente pentru aparatele de apa.</span>':'');
+      hint.innerHTML=base+(filterDue?'<div class="notice" style="margin-top:8px">🔔 Acest aparat are schimbarea filtrului scadenta sau programata in urmatoarele 15 zile.</div>':'');
+    }
   }
   function syncInterventionCategory(){
-    const machineIdValue=String(document.getElementById("f_aparatId")?.value||"").trim();
-    const machine=(db.Aparate||[]).find(x=>String(machineId(x)).trim()===machineIdValue);
+    const machine=currentInterventionMachine();
     const detected=detectInterventionCategory(machine);
     if(categorySelect){
       categorySelect.value=detected;
       categorySelect.dataset.detected=detected;
     }
+    syncFilterChangeAvailability(machine);
     renderInterventionOperations(detected);
   }
   if(categorySelect)categorySelect.addEventListener("change",()=>renderInterventionOperations(categorySelect.value));
@@ -3643,6 +3674,13 @@ async function saveIntervention(){
     const next=v("urmatorSchimb")||plusMonths(v("data"),Number(v("intervalFiltru"))||12);
     const interventionType=v("tipInterventie");
     if(interventionType==="Schimbare filtru"){
+      if(!isFilterChangeDueForMachine(m))
+        throw new Error("Schimbarea filtrului nu este scadenta pentru acest aparat. Interventia nu a fost salvata.");
+      if(!window.__ofreshPendingIntervention && !window.confirm("Confirmi ca filtrul a fost schimbat efectiv la acest aparat? Termenul urmator va fi recalculat la 6 sau 12 luni.")){
+        if(saveBtn){saveBtn.disabled=false;saveBtn.textContent="Salveaza interventia";}
+        showInterventionSaveFeedback("Salvarea a fost anulata. Nu am modificat termenul filtrului.");
+        return;
+      }
       if(!tip)throw new Error("Selecteaza tipul filtrului.");
       const stock=(db.Stoc||[]).find(x=>String(x.Produs||x.produs||"").toLowerCase()===tip.toLowerCase());
       if(!stock)throw new Error(`Filtrul "${tip}" nu exista in stoc.`);
