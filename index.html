@@ -2685,7 +2685,7 @@ function interventionsPage(){
 }
 function filtersPage(){
  const filtersLoaded=typeof ofreshLoadedSheets!=="undefined"&&ofreshLoadedSheets.has("Filtre");
- const rows=(db.Filtre||[]).filter(matches);
+ const allRows=(db.Filtre||[]).filter(matches);
  const machines=Array.isArray(db.Aparate)?db.Aparate:[];
  const clients=[...(Array.isArray(db.Clienti)?db.Clienti:[]),...(Array.isArray(db.Locatii)?db.Locatii:[])];
  const norm=v=>String(v??"").trim();
@@ -2693,6 +2693,7 @@ function filtersPage(){
    const ids=[f["ID Aparat"],f.aparatId,f.aparatID,f["Cod OFRESH"],f.codOfresh,f["Serie Aparat"],f.Serie,f.serie].map(norm).filter(Boolean);
    return machines.find(m=>ids.some(id=>[machineId(m),m["ID Aparat"],m.id,m["Cod OFRESH"],m.codOfresh,m["Serie Aparat"],m.Serie,m.serie].some(v=>norm(v)===id)))||null;
  };
+ const rows=allRows.filter(f=>!!findMachine(f));
  const findClient=(f,m)=>{
    const direct=norm(f.Client||f.client||f.Locatie||f.locatie||f["Nume locatie"]||f["Nume client"]);
    if(direct)return direct;
