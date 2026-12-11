@@ -3209,6 +3209,16 @@ function selectInterventionClientFromSearch(id){
   if(e&&techSession){e.value=techSession.name;e.disabled=true;}
 }
 
+function isFilterChangeDueForMachine(machine){
+  if(!machine)return false;
+  const id=String(machineId(machine)||"").trim();
+  const filter=(db.Filtre||[]).find(f=>String(f["ID Aparat"]||f.aparat_id||f.aparatId||"").trim()===id);
+  if(!filter)return false;
+  const due=filterDueDate(filter);
+  const days=filterDaysUntil(due);
+  // Afisam operatiunea doar daca termenul este scadent sau urmeaza in maximum 15 zile.
+  return days!==null&&days<=15;
+}
 function openIntervention(existing={}){
   window.__ofreshPendingIntervention=null;
   const clients=db.Clienti||[];
@@ -3322,16 +3332,6 @@ function openIntervention(existing={}){
   function currentInterventionMachine(){
     const id=String(document.getElementById("f_aparatId")?.value||"").trim();
     return id?(db.Aparate||[]).find(x=>String(machineId(x)).trim()===id):null;
-  }
-  function isFilterChangeDueForMachine(machine){
-    if(!machine)return false;
-    const id=String(machineId(machine)||"").trim();
-    const filter=(db.Filtre||[]).find(f=>String(f["ID Aparat"]||f.aparat_id||f.aparatId||"").trim()===id);
-    if(!filter)return false;
-    const due=filterDueDate(filter);
-    const days=filterDaysUntil(due);
-    // Afisam operatiunea doar daca termenul este scadent sau urmeaza in maximum 15 zile.
-    return days!==null&&days<=15;
   }
   function syncFilterChangeAvailability(machine){
     const select=document.getElementById("f_tipInterventie");
