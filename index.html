@@ -3258,7 +3258,7 @@ function openIntervention(existing={}){
       </label>
       <div id="interventionCategoryHint" class="field"></div>
 
-      ${selectField("Tip interventie","tipInterventie",existing["Tip interventie"]||"",interventionTypes,true)}
+      ${selectField("Tip interventie","tipInterventie",existing["Tip interventie"]||"",techSession?interventionTypes.filter(t=>!["Mentenanta 6 luni","Mentenanta 1 an"].includes(t)):interventionTypes,true)}
 
       <label class="field wide"><span>Operatiuni efectuate</span>
         <div id="interventionOperationsList" class="checkList"><span class="small">Selecteaza tipul aparatului pentru a afisa operatiunile.</span></div>
