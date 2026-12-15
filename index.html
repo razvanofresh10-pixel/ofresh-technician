@@ -2498,7 +2498,7 @@ async function exportCommercialWorkbook(){
   }catch(e){msg(e?.message||"Nu am putut genera exportul complet. Verifica internetul si incearca din nou.",false)}
 }
 
-async async function exportCommercialInvoice(){
+async function exportCommercialInvoice(){
   try{
     if(!await ensureCommercialHistory()) return;
     await excelReady();
