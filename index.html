@@ -2870,10 +2870,10 @@ async function setUserStatus(id,nextStatus){
  }catch(e){msg(e.message||"Nu am putut modifica statusul.",false);}
 }
 let espressoAlertStatus=null;
-async function espressoAlertRequest(action){
+async function espressoAlertRequest(action, extra={}){
  const token=ofreshSupabaseSession?.access_token||"";
  if(!token)throw new Error("Sesiunea administratorului a expirat. Autentifica-te din nou.");
- const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/ofresh-espresso-alert-admin",{method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token},body:JSON.stringify({action})});
+ const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/ofresh-espresso-alert-admin",{method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY,"Authorization":"Bearer "+token},body:JSON.stringify({action,...extra})});
  const data=await response.json().catch(()=>({}));
  if(!response.ok||data.success===false)throw new Error(data.error||"Nu am putut prelua starea alertei.");
  return data;
@@ -2889,10 +2889,19 @@ async function loadEspressoAlertStatus(){
  try{
   const d=await espressoAlertRequest("status");espressoAlertStatus=d;
   const last=d.last_report;
-  const recipients=(d.recipients||[]).map(x=>'<span class="badge '+(x.active?'':'billingNo')+'">'+esc(x.email)+' · '+(x.active?'Activ':'Inactiv')+'</span>').join(' ');
+  const recipients=(d.recipients||[]).map(x=>'<span class="badge '+(x.active?'':'billingNo')+'">'+esc(x.email)+' · '+(x.active?'Activ':'Inactiv')+'</span> <button class="secondaryButton" style="padding:4px 8px;margin:2px" onclick="setEspressoAlertRecipient(\\''+esc(x.email)+'\\','+(!x.active)+')">'+(x.active?'Dezactiveaza':'Activeaza')+'</button>').join(' ');
   const lastText=last?(last.status==="sent"?'Trimis la '+new Date(last.sent_at).toLocaleString('ro-RO'):'Eroare la ultima trimitere'):'Nu exista inca o raportare automata in istoric.';
   host.innerHTML='<div class="reportGrid"><div class="reportCard"><span>Espressoare active</span><strong>'+d.active_count+'</strong><small>Lista se actualizeaza automat din Supabase</small></div><div class="reportCard"><span>Vizitate in saptamana</span><strong>'+d.visited_count+'</strong><small>'+esc(d.week_start)+' – '+esc(d.week_end)+'</small></div><div class="reportCard"><span>Nevizitate in saptamana</span><strong>'+d.not_visited_count+'</strong><small>Fara interventie in perioada raportata</small></div><div class="reportCard"><span>Programare</span><strong style="font-size:20px">Luni · 08:00</strong><small>Ora Romaniei (Europe/Bucharest)</small></div></div><section class="panel"><div class="panelHeader"><div><h3>Starea notificarii</h3><p>Raport automat trimis prin email.</p></div><span class="badge">Programare activa</span></div><p><b>Ultima trimitere:</b> '+esc(lastText)+'</p><p><b>Destinatari:</b></p><div class="right">'+(recipients||'<span class="small">Nu sunt destinatari configurati.</span>')+'</div><p class="small" style="margin-top:12px">Raportul include toate espressoarele active, inclusiv aparatele adaugate ulterior. Aparatele retrase/inactive sunt excluse.</p><div class="right" style="margin-top:16px"><button class="primaryButton" id="espressoAlertTestBtn" onclick="sendEspressoAlertTest()">Trimite raport de test</button><button class="secondaryButton" onclick="loadEspressoAlertStatus()">Actualizeaza datele</button></div><div id="espressoAlertTestResult" class="small" style="margin-top:10px"></div></section>';
  }catch(e){host.innerHTML='<section class="panel"><div class="dangerText"><b>Nu s-a putut verifica alerta.</b><p>'+esc(e.message||e)+'</p><button class="secondaryButton" onclick="loadEspressoAlertStatus()">Incearca din nou</button></div></section>';}
+}
+async function setEspressoAlertRecipient(email,active){
+ const result=document.getElementById("espressoAlertTestResult");
+ if(result)result.textContent="Se actualizeaza destinatarul...";
+ try{
+  await espressoAlertRequest("set_recipient", {email,active});
+  if(result)result.textContent="Setarea destinatarului a fost salvata.";
+  await loadEspressoAlertStatus();
+ }catch(e){if(result)result.textContent=e.message||"Nu am putut actualiza destinatarul.";msg(e.message||"Nu am putut actualiza destinatarul.",false);}
 }
 async function sendEspressoAlertTest(){
  const button=document.getElementById("espressoAlertTestBtn"),result=document.getElementById("espressoAlertTestResult");
