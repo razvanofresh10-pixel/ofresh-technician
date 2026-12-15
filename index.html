@@ -2907,7 +2907,7 @@ async function sendEspressoAlertTest(){
  const button=document.getElementById("espressoAlertTestBtn"),result=document.getElementById("espressoAlertTestResult");
  if(button){button.disabled=true;button.textContent="Se trimite...";}
  if(result)result.textContent="Se genereaza si se trimite raportul de test...";
- try{const d=await espressoAlertRequest("test");if(result)result.innerHTML='<span style="color:#176a58;font-weight:700">Test trimis cu succes catre '+d.recipient_count+' destinatari. '+d.visited_count+' vizitate / '+d.not_visited_count+' nevizitate.</span>';msg("Raportul de test a fost trimis.");}
+ try{const d=await espressoAlertRequest("test");if(result)result.innerHTML='<span style="color:#176a58;font-weight:700">Serverul SMTP a acceptat mesajul pentru: '+(d.recipients||[]).join(', ')+'. '+d.visited_count+' vizitate / '+d.not_visited_count+' nevizitate. Verifica si Spam/Junk pentru confirmarea primirii.</span>';msg("Raportul de test a fost trimis.");}
  catch(e){if(result)result.innerHTML='<span class="dangerText">'+esc(e.message||e)+'</span>';msg(e.message||"Trimiterea testului a esuat.",false);}
  finally{if(button){button.disabled=false;button.textContent="Trimite raport de test";}}
 }
