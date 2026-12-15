@@ -752,7 +752,8 @@ function msg(t,ok=true){const e=document.getElementById("message");e.textContent
 async function api(params){
   const action=String(params?.action||"");
   let activeRole="",activeToken="";
-  if(adminSession&&!commercialSession&&!techSession&&!filerSession){activeRole="administrator";activeToken=ofreshSupabaseSession?.access_token||"";}
+  // Administratorul poate deschide Comercial fara a-si pierde rolul API.
+  if(adminSession && (!commercialSession || commercialSession===adminSession)){activeRole="administrator";activeToken=ofreshSupabaseSession?.access_token||"";}
   else if(commercialSession){activeRole="comercial";activeToken=ofreshSupabaseSession?.access_token||"";}
   else if(filerSession){activeRole="filer";activeToken=ofreshMobileSessionToken;}
   else if(techSession){activeRole="tehnician";activeToken=ofreshMobileSessionToken;}
@@ -2283,15 +2284,6 @@ async function loginCommercial(){
 async function ensureCommercialHistory(){
   if(commercialDb.InterventiiLoaded) return true;
   if(window.__ofreshCommercialHistoryPromise) return window.__ofreshCommercialHistoryPromise;
-
-  // Conturile Comerciale se autentifica prin Supabase si primesc deja setul de interventii
-  // permis de actiunea commercialData. Nu cerem din nou commercialHistory cu PIN vechi:
-  // acesta nu este disponibil in sesiunea Supabase si poate produce "Neautorizat".
-  // Exportul foloseste exact setul de date vizibil/autorizat pentru acest cont.
-  if(commercialSession && Array.isArray(commercialDb.Interventii)){
-    commercialDb.InterventiiLoaded=true;
-    return true;
-  }
   if(adminSession){
     // In modulul Comercial folosim aceeasi foaie foto ca in Istoric Interventii.
     // Foaia foto este incarcata la cerere, deci trebuie ceruta explicit si aici;
@@ -2319,36 +2311,13 @@ async function ensureCommercialHistory(){
     commercialDb.InterventiiLoaded=true;
     return true;
   }
-  const email=String(commercialSession?.Email||commercialSession?.email||"").trim().toLowerCase();
-  const pin=String(commercialAuthPin||"").trim();
-  if(!email||!pin) { msg("Nu am putut valida sesiunea Comercial. Iesi si autentifica-te din nou.",false); return false; }
+
+  // Contul Comercial foloseste sesiunea Supabase curenta; istoricul este livrat de endpointul autorizat.
   window.__ofreshCommercialHistoryPromise=(async()=>{
     try{
-      let r=await api({action:"commercialHistory",email,pin});
-      if(r && r.success){
-        commercialDb.Interventii=Array.isArray(r.data?.Interventii)?r.data.Interventii:[];
-        commercialDb.InterventiiLoaded=true;
-        return true;
-      }
-      // Compatibilitate temporara cu Apps Script-ul deja publicat, care nu are inca actiunea commercialHistory.
-      // Folosim actiunea read existenta numai daca raspunsul confirma ca actiunea noua nu este recunoscuta.
-      const errText=String(r?.error||"");
-      if(!/actiune necunoscuta.*commercialHistory/i.test(errText)) throw new Error(errText||"Nu am putut incarca istoricul interventiilor.");
-      const all=await api({action:"read"});
-      if(!all || all.success===false || !Array.isArray(all.Interventii)) throw new Error(all?.error||"Serverul nu a returnat foaia Interventii.");
-      const photos=Array.isArray(all["Poze Interventii"])?all["Poze Interventii"]:[];
-      const photoMap={};
-      const norm=v=>String(v==null?"":v).trim();
-      photos.forEach(p=>{
-        const id=norm(p["ID Interventie"]||p["ID interventie"]||p.interventionId||p.interventieId);
-        const fileId=norm(p["File ID"]||p["File Id"]||p.fileId||p.fileID);const saved=norm(p["URL poza"]||p["URL Poza"]||p.url||p.URL);const url=fileId?('https://drive.google.com/file/d/'+encodeURIComponent(fileId)+'/view'):saved;
-        if(id && /^https?:\/\//i.test(url)){if(!photoMap[id])photoMap[id]=[];if(!photoMap[id].includes(url))photoMap[id].push(url);}
-      });
-      commercialDb.Interventii=all.Interventii.map(i=>{
-        const id=norm(i["ID Interventie"]||i["ID interventie"]||i.interventionId||i.interventieId||i.ID||i.id);
-        const urls=id?(photoMap[id]||[]):[];
-        return {...i,Fotografii:urls.join("\n"),"Numar fotografii":urls.length};
-      });
+      const r=await api({action:"commercialHistory"});
+      if(!r || !r.success) throw new Error(r?.error||"Nu am putut incarca istoricul interventiilor.");
+      commercialDb.Interventii=Array.isArray(r.data?.Interventii)?r.data.Interventii:[];
       commercialDb.InterventiiLoaded=true;
       return true;
     }catch(e){msg(e.message||"Nu am putut incarca istoricul interventiilor.",false);return false;}
