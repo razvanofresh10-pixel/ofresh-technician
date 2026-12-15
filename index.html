@@ -2283,6 +2283,15 @@ async function loginCommercial(){
 async function ensureCommercialHistory(){
   if(commercialDb.InterventiiLoaded) return true;
   if(window.__ofreshCommercialHistoryPromise) return window.__ofreshCommercialHistoryPromise;
+
+  // Conturile Comerciale se autentifica prin Supabase si primesc deja setul de interventii
+  // permis de actiunea commercialData. Nu cerem din nou commercialHistory cu PIN vechi:
+  // acesta nu este disponibil in sesiunea Supabase si poate produce "Neautorizat".
+  // Exportul foloseste exact setul de date vizibil/autorizat pentru acest cont.
+  if(commercialSession && Array.isArray(commercialDb.Interventii)){
+    commercialDb.InterventiiLoaded=true;
+    return true;
+  }
   if(adminSession){
     // In modulul Comercial folosim aceeasi foaie foto ca in Istoric Interventii.
     // Foaia foto este incarcata la cerere, deci trebuie ceruta explicit si aici;
