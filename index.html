@@ -2519,6 +2519,28 @@ async function exportCommercialWorkbook(){
     msg(`Export generat: ${aparate.length} aparate active, ${filtre.length} inregistrari filtre, ${interventii.length} interventii${includeEspresso?`, ${espressoCount} interventii espressoare`:''}. Fotografiile si avizele sunt incluse ca linkuri clicabile.`);
   }catch(e){msg(e?.message||"Nu am putut genera exportul complet. Verifica internetul si incearca din nou.",false)}
 }
+
+async function exportCommercialInvoice(){
+  try{
+    if(!await ensureCommercialHistory()) return;
+    await excelReady();
+    const isClientRequestYes = row => {
+      const value = row?.["Solicitare client"] ?? row?.["Solicitare Client"] ?? row?.SolicitareClient ?? row?.solicitareClient ?? row?.solicitare_client;
+      return value === true || String(value ?? "").trim().toLocaleUpperCase("ro-RO") === "DA";
+    };
+    const filtered = (commercialDb.Interventii || []).filter(isClientRequestYes);
+    // Foloseste acelasi formatter de export operational: pastreaza doar coloanele utile
+    // si transforma fotografiile/avizele existente in linkuri Excel clicabile.
+    const ws = ofreshInterventionWorksheet(filtered);
+    ofreshStyleWorksheetHeader(ws);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,"De facturat");
+    XLSX.writeFile(wb,"OFRESH_Comercial_De_facturat.xlsx");
+    msg(`Export De facturat generat: ${filtered.length} interventii cu Solicitare client = DA. Fotografiile si avizele sunt incluse ca linkuri clicabile.`);
+  }catch(e){
+    msg(e?.message||"Nu am putut genera exportul De facturat. Verifica internetul si incearca din nou.",false);
+  }
+}
 // Pastreaza compatibilitatea cu eventuale apeluri vechi; toate exporta acelasi fisier complet.
 async function exportCommercialMachines(){return exportCommercialWorkbook()}
 async function exportCommercialInterventions(){return exportCommercialWorkbook()}
@@ -2559,6 +2581,7 @@ function commercialPage(){
           <button data-commercial-action="interventii" class="${commercialActiveButton==='interventii'?'primary':''}" aria-current="${commercialActiveButton==='interventii'?'page':'false'}" onclick="setCommercialActiveButton('interventii');openCommercialHistory()">Istoric interventii</button>
           <button data-commercial-action="espresso" class="${commercialActiveButton==='espresso'?'primary':''}" aria-current="${commercialActiveButton==='espresso'?'page':'false'}" onclick="setCommercialActiveButton('espresso');openCommercialEspressoHistory()">Service Espressoare</button>
           <button data-commercial-action="export" class="${commercialActiveButton==='export'?'primary':''}" aria-current="${commercialActiveButton==='export'?'page':'false'}" onclick="setCommercialActiveButton('export');exportCommercialWorkbook()">Export</button>
+          <button data-commercial-action="invoice" class="${commercialActiveButton==='invoice'?'primary':''}" aria-current="${commercialActiveButton==='invoice'?'page':'false'}" onclick="setCommercialActiveButton('invoice');exportCommercialInvoice()">Export De facturat</button>
           <button onclick="adminSession ? adminBackToModules() : logoutCommercial()">← Inapoi</button>
         </div>
       </div>
@@ -2574,6 +2597,14 @@ function commercialPage(){
         <div class="commercialInfo"><h3>Portofoliu pe judete</h3><p>Primele judete dupa numarul de aparate</p><div class="commercialMiniRows">${topCounties.length?topCounties.map(([j,n])=>`<div class="commercialMiniRow"><span>${esc(j)}</span><b>${n}</b></div>`).join(""): '<div class="commercialMiniRow"><span>Nu exista date</span><b>0</b></div>'}</div></div>
         <div class="commercialInfo"><h3>Actiuni rapide</h3><p>Acces direct la informatiile comerciale</p><div class="commercialMiniRows"><div class="commercialMiniRow"><span>Portofoliu aparate</span><b style="cursor:pointer" onclick="setCommercialActiveButton('aparate');commercialTab='aparate';commercialPage()">Deschide →</b></div><div class="commercialMiniRow"><span>Schimbari filtre</span><b style="cursor:pointer" onclick="setCommercialActiveButton('filtre');commercialTab='filtre';commercialPage()">Deschide →</b></div><div class="commercialMiniRow"><span>Istoric interventii</span><b style="cursor:pointer" onclick="setCommercialActiveButton('interventii');openCommercialHistory()">Deschide →</b></div><div class="commercialMiniRow"><span>Service Espressoare</span><b style="cursor:pointer" onclick="setCommercialActiveButton('espresso');openCommercialEspressoHistory()">Deschide →</b></div></div></div>
       </div>
+      <section class="panel" style="margin-top:16px">
+        <div class="panelHeader">
+          <div><h3>Export rapoarte</h3><p>Exportul interventiilor care trebuie facturate.</p></div>
+        </div>
+        <div class="quickActions">
+          <button class="secondaryButton" onclick="setCommercialActiveButton('invoice');exportCommercialInvoice()">Export De facturat</button>
+        </div>
+      </section>
     </section>
     ${commercialDataLoading?'<section class="panel"><div class="emptyState">Se incarca datele portofoliului Comercial. Poti ramane in aceasta pagina; datele vor aparea automat.</div></section>':(commercialTab==='aparate'?commercialMachines():commercialTab==='filtre'?commercialFilters():commercialTab==='espresso'?commercialEspressoInterventions():commercialInterventions())}`;
 }
