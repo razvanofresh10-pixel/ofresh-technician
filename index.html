@@ -765,7 +765,9 @@ function msg(t,ok=true){const e=document.getElementById("message");e.textContent
 async function api(params){
   const action=String(params?.action||"");
   let activeRole="",activeToken="";
-  if(adminSession&&!commercialSession&&!techSession&&!filerSession){activeRole="administrator";activeToken=ofreshSupabaseSession?.access_token||"";}
+  // Administratorul poate deschide modulul Comercial in mod de previzualizare.
+  // Pastreaza rolul administratorului in API; nu il retrogradeaza la rol comercial.
+  if(adminSession && (!commercialSession || commercialSession===adminSession)){activeRole="administrator";activeToken=ofreshSupabaseSession?.access_token||"";}
   else if(commercialSession){activeRole="comercial";activeToken=ofreshSupabaseSession?.access_token||"";}
   else if(filerSession){activeRole="filer";activeToken=ofreshMobileSessionToken;}
   else if(techSession){activeRole="tehnician";activeToken=ofreshMobileSessionToken;}
@@ -2346,36 +2348,13 @@ async function ensureCommercialHistory(){
     commercialDb.InterventiiLoaded=true;
     return true;
   }
-  const email=String(commercialSession?.Email||commercialSession?.email||"").trim().toLowerCase();
-  const pin=String(commercialAuthPin||"").trim();
-  if(!email||!pin) { msg("Nu am putut valida sesiunea Comercial. Iesi si autentifica-te din nou.",false); return false; }
+
+  // Contul Comercial foloseste sesiunea Supabase curenta; nu mai trimitem PIN-ul vechi.
   window.__ofreshCommercialHistoryPromise=(async()=>{
     try{
-      let r=await api({action:"commercialHistory",email,pin});
-      if(r && r.success){
-        commercialDb.Interventii=Array.isArray(r.data?.Interventii)?r.data.Interventii:[];
-        commercialDb.InterventiiLoaded=true;
-        return true;
-      }
-      // Compatibilitate temporara cu Apps Script-ul deja publicat, care nu are inca actiunea commercialHistory.
-      // Folosim actiunea read existenta numai daca raspunsul confirma ca actiunea noua nu este recunoscuta.
-      const errText=String(r?.error||"");
-      if(!/actiune necunoscuta.*commercialHistory/i.test(errText)) throw new Error(errText||"Nu am putut incarca istoricul interventiilor.");
-      const all=await api({action:"read"});
-      if(!all || all.success===false || !Array.isArray(all.Interventii)) throw new Error(all?.error||"Serverul nu a returnat foaia Interventii.");
-      const photos=Array.isArray(all["Poze Interventii"])?all["Poze Interventii"]:[];
-      const photoMap={};
-      const norm=v=>String(v==null?"":v).trim();
-      photos.forEach(p=>{
-        const id=norm(p["ID Interventie"]||p["ID interventie"]||p.interventionId||p.interventieId);
-        const fileId=norm(p["File ID"]||p["File Id"]||p.fileId||p.fileID);const saved=norm(p["URL poza"]||p["URL Poza"]||p.url||p.URL);const url=fileId?('https://drive.google.com/file/d/'+encodeURIComponent(fileId)+'/view'):saved;
-        if(id && /^https?:\/\//i.test(url)){if(!photoMap[id])photoMap[id]=[];if(!photoMap[id].includes(url))photoMap[id].push(url);}
-      });
-      commercialDb.Interventii=all.Interventii.map(i=>{
-        const id=norm(i["ID Interventie"]||i["ID interventie"]||i.interventionId||i.interventieId||i.ID||i.id);
-        const urls=id?(photoMap[id]||[]):[];
-        return {...i,Fotografii:urls.join("\n"),"Numar fotografii":urls.length};
-      });
+      const r=await api({action:"commercialHistory"});
+      if(!r || !r.success) throw new Error(r?.error||"Nu am putut incarca istoricul interventiilor.");
+      commercialDb.Interventii=Array.isArray(r.data?.Interventii)?r.data.Interventii:[];
       commercialDb.InterventiiLoaded=true;
       return true;
     }catch(e){msg(e.message||"Nu am putut incarca istoricul interventiilor.",false);return false;}
@@ -2556,6 +2535,25 @@ async function exportCommercialWorkbook(){
   }catch(e){msg(e?.message||"Nu am putut genera exportul complet. Verifica internetul si incearca din nou.",false)}
 }
 // Pastreaza compatibilitatea cu eventuale apeluri vechi; toate exporta acelasi fisier complet.
+
+async function exportCommercialInvoice(){
+  try{
+    if(!await ensureCommercialHistory()) return;
+    await excelReady();
+    const isYes=value=>value===true||String(value??"").trim().toLocaleUpperCase("ro-RO")==="DA";
+    const filtered=(commercialDb.Interventii||[]).filter(row=>
+      isYes(row["Solicitare client"]??row.SolicitareClient??row.solicitare_client??row.solicitareClient??row.de_facturat??row.deFacturat??row["De facturat"])
+    );
+    const rows=ofreshAddPhotoDetails(filtered,[]);
+    const ws=ofreshInterventionWorksheet(rows);
+    ofreshStyleWorksheetHeader(ws);
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,"De facturat");
+    XLSX.writeFile(wb,"OFRESH_Comercial_De_facturat.xlsx");
+    msg("Export De facturat generat: "+filtered.length+" interventii cu Solicitare client = DA.");
+  }catch(e){msg(e?.message||"Nu am putut genera exportul De facturat.",false);}
+}
+
 async function exportCommercialMachines(){return exportCommercialWorkbook()}
 async function exportCommercialInterventions(){return exportCommercialWorkbook()}
 async function exportCommercialFilters(){return exportCommercialWorkbook()}
@@ -2610,6 +2608,13 @@ function commercialPage(){
         <div class="commercialInfo"><h3>Portofoliu pe judete</h3><p>Primele judete dupa numarul de aparate</p><div class="commercialMiniRows">${topCounties.length?topCounties.map(([j,n])=>`<div class="commercialMiniRow"><span>${esc(j)}</span><b>${n}</b></div>`).join(""): '<div class="commercialMiniRow"><span>Nu exista date</span><b>0</b></div>'}</div></div>
         <div class="commercialInfo"><h3>Actiuni rapide</h3><p>Acces direct la informatiile comerciale</p><div class="commercialMiniRows"><div class="commercialMiniRow"><span>Portofoliu aparate</span><b style="cursor:pointer" onclick="setCommercialActiveButton('aparate');commercialTab='aparate';commercialPage()">Deschide →</b></div><div class="commercialMiniRow"><span>Schimbari filtre</span><b style="cursor:pointer" onclick="setCommercialActiveButton('filtre');commercialTab='filtre';commercialPage()">Deschide →</b></div><div class="commercialMiniRow"><span>Istoric interventii purificatoare</span><b style="cursor:pointer" onclick="setCommercialActiveButton('interventii');openCommercialHistory()">Deschide →</b></div><div class="commercialMiniRow"><span>Service Espressoare</span><b style="cursor:pointer" onclick="setCommercialActiveButton('espresso');openCommercialEspressoHistory()">Deschide →</b></div></div></div>
       </div>
+      <section class="commercialInfo" style="margin-top:16px">
+        <h3>Export rapoarte</h3>
+        <p>Toate exporturile OFRESH sunt centralizate aici.</p>
+        <div class="commercialDashActions" style="justify-content:flex-start;margin-top:12px">
+          <button type="button" onclick="setCommercialActiveButton('invoice');exportCommercialInvoice()">Export De facturat</button>
+        </div>
+      </section>
     </section>
     ${commercialDataLoading?'<section class="panel"><div class="emptyState">Se incarca datele portofoliului Comercial. Poti ramane in aceasta pagina; datele vor aparea automat.</div></section>':(commercialTab==='aparate'?commercialMachines():commercialTab==='filtre'?commercialFilters():commercialTab==='espresso'?commercialEspressoInterventions():commercialInterventions())}`;
 }
