@@ -4328,13 +4328,13 @@ function filerRenderMachine(){
 function filerEditMachine(row){
   const found=filerFindMachine(row);if(!found)return;
   const m=found.machine;
-  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Cel putin Cod OFRESH sau seria trebuie completata. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine(${Number(row)})`);
+  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Poti corecta denumirea, codul OFRESH sau seria. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine(${Number(row)})`);
 }
 async function filerSaveMachine(row){
-  const code=v('filerCode').trim(),serial=v('filerSerial').trim();
-  if(!code&&!serial)return msg('Completeaza cel putin Cod OFRESH sau seria.',false);
+  const name=v('filerName').trim(),code=v('filerCode').trim(),serial=v('filerSerial').trim();
+  if(!name&&!code&&!serial)return msg('Completeaza denumirea aparatului, Codul OFRESH sau seria.',false);
   const found=filerFindMachine(row),machineId=String(found?.machine?.['ID Aparat']||'').trim();if(!/^[0-9a-f-]{36}$/i.test(machineId))throw new Error('Nu pot identifica ID-ul real al espressorului. Reincarca lista si incearca din nou.');
-  const r=await api({action:'filerUpdateMachine',machineId,codOfresh:code,serie:serial});
+  const r=await api({action:'filerUpdateMachine',machineId,denumire:name,codOfresh:code,serie:serial});
   if(!r||r.success!==true)throw new Error(r?.error||'Datele espressorului nu au putut fi salvate.');
   closeModal();msg('Datele espressorului au fost actualizate.');await filerRefreshData();filerOpenMachine(row);
 }
