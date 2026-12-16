@@ -4438,16 +4438,16 @@ function filerRenderLocation(){
 }
 
 function filerEditLocation(){
-  const l=filerCurrentLocation();const locationId=String(l?.['ID Locatie']||l?.id||l?.key||'').trim();if(!l||!/^[0-9a-f-]{36}$/i.test(locationId))return msg('Locatia nu poate fi modificata deoarece lipseste ID-ul Supabase.',false);
-  modal('Corecteaza adresa locatiei',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Adresa exacta','filerAddress',l.Adresa||'','text',true)}<label class="field"><span>Zona aparat (gestionata de Administrator)</span><input value="${esc(l.Zona||'')}" disabled></label></div>`,`Salveaza adresa`,`filerSaveLocation(${Number(l.__filerRow)})`);
+  const l=filerCurrentLocation();const locationId=String(l?.['ID Locatie']||l?.id||l?.location_id||'').trim();if(!l||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId))return msg('Locatia nu are un ID UUID Supabase valid. Nu am deschis modificarea.',false);
+  modal('Corecteaza adresa locatiei',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Adresa exacta','filerAddress',l.Adresa||'','text',true)}<label class="field"><span>Zona aparat (gestionata de Administrator)</span><input value="${esc(l.Zona||'')}" disabled></label></div>`,`Salveaza adresa`,`filerSaveLocation('${locationId}')`);
 }
-async function filerSaveLocation(row){
+async function filerSaveLocation(locationId){
   const address=v('filerAddress').trim();if(!address)return msg('Completeaza adresa locatiei.',false);
-  const currentLocation=filerCurrentLocation();const stableRow=Number(currentLocation?.__filerRow||row);const locationId=String(currentLocation?.['ID Locatie']||currentLocation?.id||currentLocation?.key||'').trim();if(!/^[0-9a-f-]{36}$/i.test(locationId))return msg('Locatia selectata nu are un ID Supabase valid. Reincarca lista si incearca din nou.',false);
-  const r=await api({action:'filerUpdateLocation',telefon:filerSession.phone,pin:filerSession.pin,locationId,adresa:address});
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(locationId||'')))throw new Error('ID-ul locatiei nu este un UUID Supabase valid.');
+  const r=await api({action:'filerUpdateLocation',locationId:String(locationId),adresa:address});
   if(!r||r.success!==true)throw new Error(r?.error||'Adresa nu a putut fi salvata.');
   closeModal();msg('Adresa locatiei a fost actualizata.');await filerRefreshData();
-  const updated=filerAllLocations().find(l=>Number(l.__filerRow)===stableRow);
+  const updated=filerAllLocations().find(l=>String(l['ID Locatie']||l.id||l.location_id||'')===String(locationId));
   if(updated)filerOpenLocation(filerLocationKey(updated));else showFilerHome();
 }
 function filerOpenMachine(row){filerSelectedMachineRow=row;filerView='machine';filerRenderMachine();}
@@ -4465,18 +4465,17 @@ function filerRenderMachine(){
 }
 function filerEditMachine(row){
   const found=filerFindMachine(row);if(!found)return;
-  const m=found.machine;
-  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Completeaza cel putin un camp. Codurile OFRESH si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine(${Number(row)})`);
+  const m=found.machine,machineId=String(m['ID Aparat']||m.id||m.id_aparat||'').trim();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId))return msg('Aparatul nu are un ID UUID Supabase valid. Nu pot salva modificarile.',false);
+  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Completeaza cel putin un camp. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine('${machineId}')`);
 }
-async function filerSaveMachine(row){
+async function filerSaveMachine(machineId){
   const name=v('filerName').trim(),code=v('filerCode').trim(),serial=v('filerSerial').trim();
   if(!name&&!code&&!serial)return msg('Completeaza cel putin un camp.',false);
-  const found=filerFindMachine(row);if(!found)return msg('Nu am putut identifica aparatul selectat.',false);
-  const machineId=String(found.machine['ID Aparat']||'').trim();
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId))return msg('ID-ul aparatului nu este un UUID valid. Nu am salvat nimic.',false);
-  const r=await api({action:'filerUpdateMachine',machineId,denumire:name,codOfresh:code,serie:serial});
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(machineId||'')))throw new Error('ID-ul aparatului nu este un UUID Supabase valid.');
+  const r=await api({action:'filerUpdateMachine',machineId:String(machineId),denumire:name,codOfresh:code,serie:serial});
   if(!r||r.success!==true)throw new Error(r?.error||'Datele espressorului nu au putut fi salvate.');
-  closeModal();msg('Datele espressorului au fost actualizate.');await filerRefreshData();filerOpenMachine(row);
+  closeModal();msg('Datele espressorului au fost actualizate.');await filerRefreshData();filerOpenMachine(machineId);
 }
 function filerStartVisit(row){
   window.__filerServiceFormId=crypto.randomUUID();
