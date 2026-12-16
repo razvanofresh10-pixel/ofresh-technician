@@ -4393,7 +4393,7 @@ async function filerSaveCurrentGps(row){
   try{
     const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
     console.info('[OFRESH FILER PERF]',{phase:'gps-device-fix',durationMs:Math.round(performance.now()-gpsStarted),accuracyMeters:Math.round(position.coords.accuracy||0)});
-    const r=await api({action:'filerUpdateGps',telefon:filerSession.phone,pin:filerSession.pin,locationRow:Number(row),latitudine:position.coords.latitude,longitudine:position.coords.longitude,precizie:position.coords.accuracy||0});
+    const gpsLocation=filerCurrentLocation();const locationId=String(gpsLocation?.['ID Locatie']||gpsLocation?.id||gpsLocation?.key||'').trim();if(!/^[0-9a-f-]{36}$/i.test(locationId))throw new Error('Locatia selectata nu are un ID Supabase valid. Reincarca lista si incearca din nou.');const r=await api({action:'filerUpdateGps',telefon:filerSession.phone,pin:filerSession.pin,locationId,latitudine:position.coords.latitude,longitudine:position.coords.longitude,precizie:position.coords.accuracy||0});
     if(!r||r.success!==true)throw new Error(r?.error||'Pozitia GPS nu a putut fi salvata.');
     msg(`Pozitia GPS a fost salvata pentru ${r.aparateActualizate} espressoare.`,true);
     await filerRefreshData();
@@ -4438,13 +4438,13 @@ function filerRenderLocation(){
 }
 
 function filerEditLocation(){
-  const l=filerCurrentLocation();if(!l||!Number(l.__filerRow))return msg('Locatia nu poate fi modificata deoarece lipseste ID-ul intern.',false);
+  const l=filerCurrentLocation();const locationId=String(l?.['ID Locatie']||l?.id||l?.key||'').trim();if(!l||!/^[0-9a-f-]{36}$/i.test(locationId))return msg('Locatia nu poate fi modificata deoarece lipseste ID-ul Supabase.',false);
   modal('Corecteaza adresa locatiei',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Adresa exacta','filerAddress',l.Adresa||'','text',true)}<label class="field"><span>Zona aparat (gestionata de Administrator)</span><input value="${esc(l.Zona||'')}" disabled></label></div>`,`Salveaza adresa`,`filerSaveLocation(${Number(l.__filerRow)})`);
 }
 async function filerSaveLocation(row){
   const address=v('filerAddress').trim();if(!address)return msg('Completeaza adresa locatiei.',false);
-  const stableRow=Number(filerCurrentLocation()?.__filerRow||row);
-  const r=await api({action:'filerUpdateLocation',telefon:filerSession.phone,pin:filerSession.pin,locationRow:stableRow,adresa:address});
+  const currentLocation=filerCurrentLocation();const stableRow=Number(currentLocation?.__filerRow||row);const locationId=String(currentLocation?.['ID Locatie']||currentLocation?.id||currentLocation?.key||'').trim();if(!/^[0-9a-f-]{36}$/i.test(locationId))return msg('Locatia selectata nu are un ID Supabase valid. Reincarca lista si incearca din nou.',false);
+  const r=await api({action:'filerUpdateLocation',telefon:filerSession.phone,pin:filerSession.pin,locationId,adresa:address});
   if(!r||r.success!==true)throw new Error(r?.error||'Adresa nu a putut fi salvata.');
   closeModal();msg('Adresa locatiei a fost actualizata.');await filerRefreshData();
   const updated=filerAllLocations().find(l=>Number(l.__filerRow)===stableRow);
