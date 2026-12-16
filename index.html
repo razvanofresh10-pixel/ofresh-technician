@@ -4333,7 +4333,8 @@ function filerEditMachine(row){
 async function filerSaveMachine(row){
   const code=v('filerCode').trim(),serial=v('filerSerial').trim();
   if(!code&&!serial)return msg('Completeaza cel putin Cod OFRESH sau seria.',false);
-  const r=await api({action:'filerUpdateMachine',telefon:filerSession.phone,pin:filerSession.pin,machineRow:row,codOfresh:code,serie:serial});
+  const found=filerFindMachine(row),machineId=String(found?.machine?.['ID Aparat']||'').trim();if(!/^[0-9a-f-]{36}$/i.test(machineId))throw new Error('Nu pot identifica ID-ul real al espressorului. Reincarca lista si incearca din nou.');
+  const r=await api({action:'filerUpdateMachine',machineId,codOfresh:code,serie:serial});
   if(!r||r.success!==true)throw new Error(r?.error||'Datele espressorului nu au putut fi salvate.');
   closeModal();msg('Datele espressorului au fost actualizate.');await filerRefreshData();filerOpenMachine(row);
 }
