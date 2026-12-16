@@ -4469,7 +4469,7 @@ function filerEditMachine(row){
   const found=filerFindMachine(row)||filerFindMachine(filerSelectedMachineRow);if(!found){msg('Nu am putut identifica aparatul pentru modificare. Inchide fisa si redeschide aparatul.',false);return;}
   const m=found.machine,machineId=String(m['ID Aparat']||m.id||m.id_aparat||'').trim();
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId))return msg('Aparatul nu are un ID UUID Supabase valid. Nu pot salva modificarile.',false);
-  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Completeaza cel putin un camp. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine('${machineId}')`);
+  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Completeaza cel putin un camp. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine(${JSON.stringify(machineId)})`);
 }
 async function filerSaveMachine(machineId){
   const name=v('filerName').trim(),code=v('filerCode').trim(),serial=v('filerSerial').trim();
