@@ -4475,6 +4475,9 @@ function filerEditMachine(row){
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId)){msg('ID-ul locatiei lipseste sau nu este UUID Supabase: '+locationId,false);return;}
   const app=document.getElementById('app');
   if(!app){msg('Nu gasesc zona de editare a aplicatiei.',false);return;}
+  // Remove any leftover modal backdrop: its full-screen layer was intercepting taps on the inline editor.
+  const staleModalRoot=document.getElementById('modalRoot');
+  if(staleModalRoot){staleModalRoot.innerHTML='';staleModalRoot.style.setProperty('display','none','important');staleModalRoot.style.setProperty('visibility','hidden','important');staleModalRoot.style.setProperty('pointer-events','none','important');}
   app.innerHTML=`<div class="techHome"><section class="welcome"><div><div class="eyebrow">EDITARE APARAT</div><h2>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h2><p>${esc(l.Client||'')} · ${esc(l.Zona||'')}</p></div><button class="secondaryButton" type="button" data-edit-cancel>Inapoi</button></section>
   <section class="panel"><div class="panelHeader"><div><h3>Modifica datele aparatului</h3><p>Modifica si salveaza Codul OFRESH, seria sau adresa.</p></div></div>
   <div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}${inputField('Adresa locatiei','filerAddress',l.Adresa||'','text',true)}</div>
