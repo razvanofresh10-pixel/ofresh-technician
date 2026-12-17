@@ -4236,16 +4236,17 @@ function filerMapLinks(location){
   const encoded=encodeURIComponent(destination);
   return {waze:hasGps?`https://www.waze.com/ul?ll=${lat},${lng}&navigate=yes`:`https://www.waze.com/ul?q=${encoded}&navigate=yes`,maps:`https://www.google.com/maps/dir/?api=1&destination=${encoded}`,hasGps:hasGps};
 }
-async function filerSaveCurrentGps(row){
+async function filerSaveCurrentGps(locationId){
   if(!filerSession)return;
   const gpsStarted=performance.now();
   if(!navigator.geolocation)return msg('Telefonul sau browserul nu permite citirea pozitiei GPS.',false);
   const selectedKey=filerSelectedLocationKey;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(locationId||'')))return msg('Locatia nu are un ID UUID Supabase valid. Nu pot salva pozitia GPS.',false);
   msg('Se citeste pozitia GPS. Permite accesul la locatie si ramai la adresa clientului.',true);
   try{
     const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:20000,maximumAge:0}));
     console.info('[OFRESH FILER PERF]',{phase:'gps-device-fix',durationMs:Math.round(performance.now()-gpsStarted),accuracyMeters:Math.round(position.coords.accuracy||0)});
-    const r=await api({action:'filerUpdateGps',telefon:filerSession.phone,pin:filerSession.pin,locationRow:Number(row),latitudine:position.coords.latitude,longitudine:position.coords.longitude,precizie:position.coords.accuracy||0});
+    const r=await api({action:'filerUpdateGps',locationId:String(locationId),latitudine:position.coords.latitude,longitudine:position.coords.longitude,precizie:position.coords.accuracy||0});
     if(!r||r.success!==true)throw new Error(r?.error||'Pozitia GPS nu a putut fi salvata.');
     msg(`Pozitia GPS a fost salvata pentru ${r.aparateActualizate} espressoare.`,true);
     await filerRefreshData();
@@ -4255,7 +4256,6 @@ async function filerSaveCurrentGps(row){
     msg(text,false);
   }
 }
-
 function filerOpenLocation(key){
   filerSelectedLocationKey=String(key||'');filerView='location';filerRenderLocation();
 }
@@ -4266,7 +4266,7 @@ function filerRenderLocation(){
   const machines=(l.machines||[]).slice().sort((a,b)=>String(a['Tip aparat']||'').localeCompare(String(b['Tip aparat']||''),'ro'));
   const map=filerMapLinks(l);
   const gpsText=map.hasGps?`Pozitie GPS salvata${l['GPS Precizie m']?` · precizie ${esc(String(Math.round(Number(l['GPS Precizie m'])||0)))} m`:''}`:'Nu exista coordonate GPS salvate pentru aceasta locatie.';
-  const targetRow=Number(l.__filerRow||(machines[0]&&machines[0].__filerRow)||0);
+  const targetRow=String(l['ID Locatie']||l.id||l.location_id||'');
   document.getElementById('app').innerHTML=`<div class="techHome"><section class="welcome"><div><div class="eyebrow">CLIENT · ESPRESSOARE</div><h2>${esc(l.Client||'Client')}</h2><p>${esc(address||'Adresa nespecificata')}</p></div><button class="secondaryButton" onclick="showFilerHome()">Inapoi</button></section>
     <section class="panel"><div class="panelHeader"><div><h3>Date locatie</h3><p>Verifica adresa si corecteaz-o cand este necesar.</p></div><button class="secondaryButton" onclick="filerEditLocation()">Modifica adresa</button></div>
       <div class="notice"><strong>${esc(l.Adresa||'Adresa lipsa')}</strong><br>Zona: ${esc(l.Zona||'-')}</div>
@@ -4301,16 +4301,20 @@ function filerRenderLocation(){
 }
 
 function filerEditLocation(){
-  const l=filerCurrentLocation();if(!l||!Number(l.__filerRow))return msg('Locatia nu poate fi modificata deoarece lipseste ID-ul intern.',false);
-  modal('Corecteaza adresa locatiei',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Adresa exacta','filerAddress',l.Adresa||'','text',true)}<label class="field"><span>Zona aparat (gestionata de Administrator)</span><input value="${esc(l.Zona||'')}" disabled></label></div>`,`Salveaza adresa`,`filerSaveLocation(${Number(l.__filerRow)})`);
+  const l=filerCurrentLocation();
+  const locationId=String(l?.['ID Locatie']||l?.id||l?.location_id||'').trim();
+  if(!l)return msg('Locatia nu a putut fi identificata.',false);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId))return msg('Locatia nu are un ID UUID Supabase valid. Nu pot salva adresa.',false);
+  modal('Corecteaza adresa locatiei',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Adresa exacta','filerAddress',l.Adresa||'','text',true)}<label class="field"><span>Zona aparat (gestionata de Administrator)</span><input value="${esc(l.Zona||'')}" disabled></label></div>`,`Salveaza adresa`,`filerSaveLocation(${JSON.stringify(locationId)})`);
 }
-async function filerSaveLocation(row){
-  const address=v('filerAddress').trim();if(!address)return msg('Completeaza adresa locatiei.',false);
-  const stableRow=Number(filerCurrentLocation()?.__filerRow||row);
-  const r=await api({action:'filerUpdateLocation',telefon:filerSession.phone,pin:filerSession.pin,locationRow:stableRow,adresa:address});
+async function filerSaveLocation(locationId){
+  const address=v('filerAddress').trim();
+  if(!address)return msg('Completeaza adresa locatiei.',false);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(locationId||'')))throw new Error('ID-ul locatiei nu este un UUID Supabase valid.');
+  const r=await api({action:'filerUpdateLocation',locationId:String(locationId),adresa:address});
   if(!r||r.success!==true)throw new Error(r?.error||'Adresa nu a putut fi salvata.');
   closeModal();msg('Adresa locatiei a fost actualizata.');await filerRefreshData();
-  const updated=filerAllLocations().find(l=>Number(l.__filerRow)===stableRow);
+  const updated=filerAllLocations().find(l=>String(l['ID Locatie']||l.id||l.location_id||'')===String(locationId));
   if(updated)filerOpenLocation(filerLocationKey(updated));else showFilerHome();
 }
 function filerOpenMachine(row){filerSelectedMachineRow=row;filerView='machine';filerRenderMachine();}
@@ -4319,24 +4323,37 @@ function filerRenderMachine(){
   const found=filerFindMachine(filerSelectedMachineRow);if(!found){filerView='location';return filerRenderLocation();}
   const {location:l,machine:m}=found;
   document.getElementById('app').innerHTML=`<div class="techHome"><section class="welcome"><div><div class="eyebrow">FISA ESPRESSOR</div><h2>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h2><p>${esc(l.Client||'')} · ${esc(l.Zona||'')}</p></div><button class="secondaryButton" onclick="filerOpenLocation(${JSON.stringify(filerLocationKey(l)).replace(/"/g,'&quot;')})">Inapoi</button></section>
-  <section class="panel"><div class="panelHeader"><div><h3>Date aparat</h3><p>Poti completa sau corecta seria si Codul OFRESH.</p></div><button class="secondaryButton" onclick="filerEditMachine(${Number(m.__filerRow)})">Modifica date</button></div>
-    <div class="right" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:12px">${filerMapLinks(l).waze?`<a class="secondaryButton" href="${esc(filerMapLinks(l).waze)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Waze</a>`:''}${filerMapLinks(l).maps?`<a class="secondaryButton" href="${esc(filerMapLinks(l).maps)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Google Maps</a>`:''}<button class="secondaryButton" type="button" onclick="filerSaveCurrentGps(${Number(l.__filerRow||m.__filerRow)})">Salveaza pozitia GPS aici</button></div>
+  <section class="panel"><div class="panelHeader"><div><h3>Date aparat</h3><p>Poti completa sau corecta seria si Codul OFRESH.</p></div><button class="secondaryButton" onclick="filerEditMachine(${JSON.stringify(String(m['ID Aparat']||m.id||m.id_aparat||''))})">Modifica date</button></div>
+    <div class="right" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-start;margin-bottom:12px">${filerMapLinks(l).waze?`<a class="secondaryButton" href="${esc(filerMapLinks(l).waze)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Waze</a>`:''}${filerMapLinks(l).maps?`<a class="secondaryButton" href="${esc(filerMapLinks(l).maps)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Google Maps</a>`:''}<button class="secondaryButton" type="button" onclick="filerSaveCurrentGps(${JSON.stringify(String(l['ID Locatie']||l.id||l.location_id||''))})">Salveaza pozitia GPS aici</button></div>
     <div class="reportGrid"><div class="reportCard"><span>Client</span><strong style="font-size:16px">${esc(l.Client||'-')}</strong></div><div class="reportCard"><span>Adresa</span><strong style="font-size:15px">${esc(l.Adresa||'-')}</strong></div><div class="reportCard"><span>Cod OFRESH</span><strong style="font-size:16px">${esc(m['Cod OFRESH']||'Lipsa')}</strong></div><div class="reportCard"><span>Serie aparat</span><strong style="font-size:16px">${esc(m['Serie Aparat']||'Lipsa')}</strong></div></div>
     <div class="right" style="margin-top:14px"><button class="primaryButton" data-machine-id="${esc(m['ID Aparat']||m.id||m.id_aparat||'')}" data-row="${Number(m.__filerRow)||''}" onclick="filerStartVisit(this.dataset.machineId||Number(this.dataset.row))">Inregistreaza service</button>${(m['Cod OFRESH']||m['Serie Aparat']||m['ID Aparat'])?`<button class="secondaryButton" onclick='qrMachine(${JSON.stringify(m)})'>Afiseaza QR</button>`:''}</div>
   </section></div>`;
   filerLogUiPerf_('machine-render',renderStarted);
 }
 function filerEditMachine(row){
-  const found=filerFindMachine(row);if(!found)return;
-  const m=found.machine;
-  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Cel putin Cod OFRESH sau seria trebuie completata. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine(${Number(row)})`);
+  const found=filerFindMachine(row)||filerFindMachine(filerSelectedMachineRow);
+  if(!found)return msg('Nu am putut identifica aparatul pentru modificare. Inchide fisa si redeschide aparatul.',false);
+  const m=found.machine,l=found.location;
+  const machineId=String(m['ID Aparat']||m.id||m.id_aparat||'').trim();
+  const locationId=String(l['ID Locatie']||l.id||l.location_id||'').trim();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId))return msg('Aparatul nu are un ID UUID Supabase valid. Nu pot salva modificarile.',false);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId))return msg('Locatia aparatului nu are un ID UUID Supabase valid. Nu pot salva adresa.',false);
+  modal('Modifica datele aparatului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}${inputField('Adresa locatiei','filerAddress',l.Adresa||'','text',true)}</div><div class="notice" style="margin-top:12px">Poti corecta denumirea, Codul OFRESH, seria si adresa. Codurile si seriile duplicat sunt respinse. Pozitia GPS se salveaza din butonul dedicat din fisa aparatului.</div>`,`Salveaza modificarile`,`filerSaveMachine(${JSON.stringify(machineId)},${JSON.stringify(locationId)})`);
 }
-async function filerSaveMachine(row){
-  const code=v('filerCode').trim(),serial=v('filerSerial').trim();
-  if(!code&&!serial)return msg('Completeaza cel putin Cod OFRESH sau seria.',false);
-  const r=await api({action:'filerUpdateMachine',telefon:filerSession.phone,pin:filerSession.pin,machineRow:row,codOfresh:code,serie:serial});
-  if(!r||r.success!==true)throw new Error(r?.error||'Datele espressorului nu au putut fi salvate.');
-  closeModal();msg('Datele espressorului au fost actualizate.');await filerRefreshData();filerOpenMachine(row);
+async function filerSaveMachine(machineId,locationId){
+  const name=v('filerName').trim(),code=v('filerCode').trim(),serial=v('filerSerial').trim(),address=v('filerAddress').trim();
+  if(!name&&!code&&!serial&&!address)return msg('Modifica cel putin un camp.',false);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(machineId||'')))throw new Error('ID-ul aparatului nu este un UUID Supabase valid.');
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(locationId||'')))throw new Error('ID-ul locatiei nu este un UUID Supabase valid.');
+  if(name||code||serial){
+    const r=await api({action:'filerUpdateMachine',machineId:String(machineId),denumire:name,codOfresh:code,serie:serial});
+    if(!r||r.success!==true)throw new Error(r?.error||'Datele aparatului nu au putut fi salvate.');
+  }
+  if(address){
+    const r=await api({action:'filerUpdateLocation',locationId:String(locationId),adresa:address});
+    if(!r||r.success!==true)throw new Error(r?.error||'Adresa locatiei nu a putut fi salvata.');
+  }
+  closeModal();msg('Modificarile aparatului au fost salvate.');await filerRefreshData();filerOpenMachine(machineId);
 }
 function filerStartVisit(row){
   filerSelectedMachineRow=row;const found=filerFindMachine(row);if(!found){msg('Nu am putut identifica espressorul selectat. Reincarca lista si incearca din nou.',false);return;}
