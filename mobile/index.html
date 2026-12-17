@@ -4273,7 +4273,7 @@ function filerRenderLocation(){
       <div class="right" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-start">
         ${map.waze?`<a class="secondaryButton" href="${esc(map.waze)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Deschide in Waze</a>`:''}
         ${map.maps?`<a class="secondaryButton" href="${esc(map.maps)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Deschide in Google Maps</a>`:''}
-        <button class="primaryButton" type="button" onclick="filerSaveCurrentGps(${targetRow})">Salveaza pozitia GPS aici</button>
+        <button class="primaryButton" type="button" onclick="filerSaveCurrentGps(${JSON.stringify(targetRow)})">Salveaza pozitia GPS aici</button>
       </div>
       <p class="small" style="margin-top:8px">${gpsText} Pentru salvarea pozitiei, Filerul trebuie sa fie fizic la adresa clientului si sa permita accesul GPS.</p>
     </section>
