@@ -4331,14 +4331,27 @@ function filerRenderMachine(){
   filerLogUiPerf_('machine-render',renderStarted);
 }
 function filerEditMachine(row){
-  const found=filerFindMachine(row)||filerFindMachine(filerSelectedMachineRow);
-  if(!found)return msg('Nu am putut identifica aparatul pentru modificare. Inchide fisa si redeschide aparatul.',false);
+  const found=filerFindMachine(row)||filerFindMachine(filerSelectedMachineRow)||window.__filerDirectMachine;
+  if(!found){msg('Nu am putut identifica aparatul pentru modificare. Reincarca fisa aparatului.',false);return;}
   const m=found.machine,l=found.location;
   const machineId=String(m['ID Aparat']||m.id||m.id_aparat||'').trim();
   const locationId=String(l['ID Locatie']||l.id||l.location_id||'').trim();
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId))return msg('Aparatul nu are un ID UUID Supabase valid. Nu pot salva modificarile.',false);
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId))return msg('Locatia aparatului nu are un ID UUID Supabase valid. Nu pot salva adresa.',false);
-  modal('Modifica datele aparatului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}${inputField('Adresa locatiei','filerAddress',l.Adresa||'','text',true)}</div><div class="notice" style="margin-top:12px">Poti corecta denumirea, Codul OFRESH, seria si adresa. Codurile si seriile duplicat sunt respinse. Pozitia GPS se salveaza din butonul dedicat din fisa aparatului.</div>`,`Salveaza modificarile`,`filerSaveMachine(${JSON.stringify(machineId)},${JSON.stringify(locationId)})`);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId)){msg('ID-ul aparatului lipseste sau nu este UUID Supabase: '+machineId,false);return;}
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId)){msg('ID-ul locatiei lipseste sau nu este UUID Supabase: '+locationId,false);return;}
+  const app=document.getElementById('app');
+  if(!app){msg('Nu gasesc zona de editare a aplicatiei.',false);return;}
+  app.innerHTML=`<div class="techHome"><section class="welcome"><div><div class="eyebrow">EDITARE APARAT</div><h2>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h2><p>${esc(l.Client||'')} · ${esc(l.Zona||'')}</p></div><button class="secondaryButton" type="button" data-edit-cancel>Inapoi</button></section>
+  <section class="panel"><div class="panelHeader"><div><h3>Modifica datele aparatului</h3><p>Modifica si salveaza Codul OFRESH, seria sau adresa.</p></div></div>
+  <div class="grid"><label class="field wide"><span>Client</span><input value="${esc(l.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}${inputField('Adresa locatiei','filerAddress',l.Adresa||'','text',true)}</div>
+  <div class="right" style="margin-top:16px"><button class="primaryButton" type="button" data-edit-save data-machine-id="${esc(machineId)}" data-location-id="${esc(locationId)}">Salveaza modificarile</button><button class="secondaryButton" type="button" data-edit-cancel>Anuleaza</button></div></section></div>`;
+  app.querySelectorAll('[data-edit-cancel]').forEach(button=>button.addEventListener('click',()=>filerOpenMachine(machineId)));
+  const saveButton=app.querySelector('[data-edit-save]');
+  saveButton?.addEventListener('click',async()=>{
+    saveButton.disabled=true;saveButton.textContent='Se salveaza...';
+    try{await filerSaveMachine(saveButton.dataset.machineId,saveButton.dataset.locationId);}
+    catch(error){msg(error?.message||'Nu am putut salva modificarile.',false);saveButton.disabled=false;saveButton.textContent='Salveaza modificarile';}
+  });
+  console.info('[OFRESH FILER] edit form rendered',{machineId,locationId});
 }
 async function filerSaveMachine(machineId,locationId){
   const name=v('filerName').trim(),code=v('filerCode').trim(),serial=v('filerSerial').trim(),address=v('filerAddress').trim();
