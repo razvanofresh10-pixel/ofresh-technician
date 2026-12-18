@@ -2603,12 +2603,39 @@ async function exportCommercialWorkbook(){
     ofreshStyleWorksheetHeader(wsInterventions);
     wsInterventions["!cols"]=[{wch:20},{wch:20},{wch:30},{wch:36},{wch:28},{wch:18},{wch:22},{wch:26},{wch:55},{wch:45},{wch:60}];
 
+    // In acelasi fisier includem si interventiile espressoarelor.
+    let espressoRows=[];
+    try{
+      if(await ensureCommercialEspressoHistory()) espressoRows=commercialEspressoHistory.slice();
+    }catch(e){console.warn("Istoricul espressoarelor nu a putut fi incarcat pentru export:",e);}
+    const espressoExportRows=espressoRows.map(r=>{
+      const photos=commercialEspressoPhotoLinks(r);
+      const out={...r};
+      delete out.Fotografii;delete out.fotografii;delete out.Fotografie;delete out.Poze;
+      out["Numar fotografii"]=photos.length;
+      photos.forEach((photo,index)=>{out["Fotografie "+(index+1)]=filerNormalizeAccessValue(photo.categorie).includes("aviz")?"Deschide aviz":"Deschide poza";});
+      return out;
+    });
+    const wsEspresso=XLSX.utils.json_to_sheet(espressoExportRows.length?espressoExportRows:[{"Informatii":"Nu exista interventii pentru espressoare."}]);
+    ofreshStyleWorksheetHeader(wsEspresso);
+
+    // Fostul export separat "De facturat" devine o foaie in acelasi registru.
+    const isYes=value=>value===true||String(value??"").trim().toLocaleUpperCase("ro-RO")==="DA";
+    const invoiceRows=(commercialDb.Interventii||[]).filter(row=>
+      isYes(row["Solicitare client"]??row.SolicitareClient??row.solicitare_client??row.solicitareClient??row.de_facturat??row.deFacturat??row["De facturat"])
+    );
+    const invoiceData=ofreshAddPhotoDetails(invoiceRows,[]);
+    const wsInvoice=ofreshInterventionWorksheet(invoiceData);
+    ofreshStyleWorksheetHeader(wsInvoice);
+
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,wsMachines,"Aparate");
     XLSX.utils.book_append_sheet(wb,wsFilters,"Schimbari filtre");
-    XLSX.utils.book_append_sheet(wb,wsInterventions,"Interventii");
-    XLSX.writeFile(wb,"OFRESH_Export_Comercial.xlsx");
-    msg("Export Comercial generat: "+machineRows.length+" aparate, "+filterRows.length+" inregistrari filtre si "+interventionRows.length+" interventii.",true);
+    XLSX.utils.book_append_sheet(wb,wsInterventions,"Interventii purificatoare");
+    XLSX.utils.book_append_sheet(wb,wsEspresso,"Interventii espressoare");
+    XLSX.utils.book_append_sheet(wb,wsInvoice,"De facturat");
+    XLSX.writeFile(wb,"OFRESH_Export_Comercial_Complet.xlsx");
+    msg("Export Comercial complet: "+machineRows.length+" aparate, "+filterRows.length+" inregistrari filtre, "+interventionRows.length+" interventii purificatoare, "+espressoExportRows.length+" interventii espressoare si "+invoiceRows.length+" de facturat.",true);
   }catch(e){
     console.error("Eroare export Comercial:",e);
     msg("Exportul nu a putut fi generat: "+(e?.message||String(e)),false);
@@ -2671,7 +2698,6 @@ function commercialPage(){
           <button data-commercial-action="interventii" class="${commercialActiveButton==='interventii'?'primary':''}" aria-current="${commercialActiveButton==='interventii'?'page':'false'}" onclick="setCommercialActiveButton('interventii');openCommercialHistory()">Istoric interventii purificatoare</button>
           <button data-commercial-action="espresso" class="${commercialActiveButton==='espresso'?'primary':''}" aria-current="${commercialActiveButton==='espresso'?'page':'false'}" onclick="setCommercialActiveButton('espresso');openCommercialEspressoHistory()">Service Espressoare</button>
           <button data-commercial-action="export" class="${commercialActiveButton==='export'?'primary':''}" aria-current="${commercialActiveButton==='export'?'page':'false'}" onclick="setCommercialActiveButton('export');exportCommercialWorkbook()">Export</button>
-          <button type="button" onclick="setCommercialActiveButton('invoice');exportCommercialInvoice()">Export De facturat</button>
           <button onclick="adminSession ? adminBackToModules() : logoutCommercial()">← Inapoi</button>
         </div>
       </div>
