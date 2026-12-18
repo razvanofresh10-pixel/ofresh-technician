@@ -751,8 +751,8 @@ async function ofreshSupabaseApi(action,payload={},role,retried=false){
   return data;
 }
 
-const pages={dashboard:"Dashboard",clienti:"Clienti",aparate:"Aparate",interventii:"Interventii Purificatoare",interventiiEspresso:"Service Espressoare",filtre:"Filtre",stoc:"Stoc",tehnicieni:"Tehnicieni",rapoarte:"Rapoarte",utilizatori:"Utilizatori",espressoAlerts:"Monitorizare alerte",comercial:"Comercial",setari:"Setari"};
-const icons={dashboard:"D",clienti:"C",aparate:"A",interventii:"I",interventiiEspresso:"☕",filtre:"F",stoc:"S",tehnicieni:"T",rapoarte:"R",utilizatori:"U",espressoAlerts:"🔔",comercial:"💼",setari:"⚙"};
+const pages={dashboard:"Dashboard",clienti:"Clienti",aparate:"Aparate",interventii:"Interventii Purificatoare",interventiiEspresso:"Service Espressoare",filtre:"Filtre",stoc:"Stoc",rapoarte:"Rapoarte",utilizatori:"Utilizatori",espressoAlerts:"Monitorizare alerte",comercial:"Comercial",setari:"Setari"};
+const icons={dashboard:"D",clienti:"C",aparate:"A",interventii:"I",interventiiEspresso:"☕",filtre:"F",stoc:"S",rapoarte:"R",utilizatori:"U",espressoAlerts:"🔔",comercial:"💼",setari:"⚙"};
 const interventionTypes=["Igienizare","Schimbare filtru","Inlocuire piese","Verificare aparat / testare","Mentenanta 6 luni","Mentenanta 1 an","Interventie la cerere client","Alta interventie"];
 const filterTypes=["Brita","Oasis","BWT","FLUUX VH IEN 6000","Alt tip de filtru"];
 const operations=["Igienizare aparat","Curatare rezervor","Curatare tava / zona dozare","Schimbare filtru","Verificare etanseitate","Verificare alimentare apa","Verificare functionare aparat","Testare apa / dozare","Inlocuire piesa","Reglaj / calibrare","Resetare / verificare sistem","Alta operatiune"];
@@ -1012,7 +1012,6 @@ function adminSheetsForModule(page){
     interventiiEspresso:["Interventii Espressoare"],
     filtre:["Filtre","Aparate","Locatii"],
     stoc:["Stoc"],
-    tehnicieni:["Tehnicieni"],
     rapoarte:["Locatii","Aparate","Interventii","Filtre","Stoc"],
     utilizatori:["Utilizatori"],
     comercial:["Aparate","Filtre","Locatii","Clienti"]
@@ -1697,7 +1696,6 @@ function adminModulesPage(){
     ["interventii","🔧","Interventii","Interventii si istoric"],
     ["filtre","💧","Filtre","Schimburi si scadente"],
     ["stoc","📦","Stoc","Stoc si consum"],
-    ["tehnicieni","🧰","Tehnicieni","Utilizatori tehnici"],
     ["rapoarte","📊","Rapoarte","Rapoarte si exporturi"],
     ["utilizatori","👤","Utilizatori","Utilizatori si drepturi"],
     ["comercial","💼","Comercial","Aparate si schimb filtre"]
@@ -1757,7 +1755,7 @@ function render(){
   if(commercialSession){commercialPage();return}
   if(adminSession&&current==="dashboard"){nav();dashboard();addOfreshResourceIndicator();showOfreshWelcome(adminSession);return}
   nav();
-  const pageFn={dashboard:dashboard,clienti:clientsPage,aparate:machinesPage,interventii:interventionsPage,interventiiEspresso:espressoInterventionsPage,filtre:filtersPage,stoc:stockPage,tehnicieni:techniciansPage,rapoarte:reportsPage,utilizatori:usersPage,espressoAlerts:espressoAlertsPage,comercial:openCommercialFromAdmin,setari:settingsPage}[current]||dashboard;
+  const pageFn={dashboard:dashboard,clienti:clientsPage,aparate:machinesPage,interventii:interventionsPage,interventiiEspresso:espressoInterventionsPage,filtre:filtersPage,stoc:stockPage,rapoarte:reportsPage,utilizatori:usersPage,espressoAlerts:espressoAlertsPage,comercial:openCommercialFromAdmin,setari:settingsPage}[current]||dashboard;
   pageFn();
   if(adminSession)showOfreshWelcome(adminSession);
   if(adminSession) console.info('[OFRESH PERF]',{phase:'module-render',module:current,renderMs:Math.round(performance.now()-ofreshRenderStarted)});
@@ -2796,7 +2794,7 @@ async function openUser(r={}){
   const roleSelect=`<div class="field"><label>Rol</label><select id="f_urole" onchange="applyRoleRights(this.value)"><option value="administrator" ${role==="administrator"||role==="admin"?'selected':''}>administrator</option><option value="comercial" ${role==="comercial"?'selected':''}>comercial</option><option value="tehnician" ${role==="tehnician"?'selected':''}>tehnician</option><option value="filer" ${role==="filer"?'selected':''}>filer</option><option value="utilizator" ${role==="utilizator"?'selected':''}>utilizator</option></select></div>`;
   modal(old?"Modifica utilizator":"Adauga utilizator",`<div class="grid">
     ${inputField("Nume","unume",userName(r))}${inputField("Telefon","utelefon",userPhone(r),"tel")}
-    ${inputField("PIN","upin",userPin(r),"password")}${inputField("Email","uemail",r.Email||r.email||"","email")}
+    ${inputField(old?"PIN nou (optional)":"PIN","upin",old?"":userPin(r),"password")}${inputField("Email","uemail",r.Email||r.email||"","email")}
     ${roleSelect}${selectField("Status","ustatus",userStatus(r),["Activ","Inactiv"])}
     ${inputField("Observatii","uobs",r.Observatii||r.observatii||"","text",true)}
     ${(()=>{const options=filerAdminAccessOptions();const oldZones=String(r["Zone aparate acces"]||"").split(/[,;|\n]+/).map(filerAdminNormZone).filter(Boolean);const legacyZones=String(r["Orase acces"]||r.OraseAcces||"").split(/[,;|\n]+/).map(filerAdminNormZone).filter(Boolean);const knownZones=new Set(options.zones.map(filerAdminNormZone));const selectedZones=new Set(oldZones.length?oldZones:legacyZones.filter(value=>knownZones.has(value)));const selectedEquipment=new Set(String(r["Tip echipament acces"]||"").split(/[,;|\n]+/).map(filerAdminNormZone).filter(Boolean));return `<div id="filerEquipmentZoneAccess" class="field wide" style="${role==="filer"?'':'display:none'}"><span>Acces Filler – Tip Echipament si Zona</span><div class="hint" style="margin:4px 0 10px">Alege tipul de echipament si zonele exact asa cum sunt in foaia Aparate. Sunt afisate doar valorile care au espressoare. Filerul va vedea numai espressoarele care corespund ambelor selectii.</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px"><div class="field"><span>Tip Echipament (coloana B)</span><div class="checkList" style="max-height:220px;overflow:auto;border:1px solid var(--line,#d9e3e0);border-radius:10px;padding:8px">${filerAdminChecks(options.equipmentTypes,selectedEquipment,'data-filer-equipment')}</div></div><div class="field"><span>Zona (coloana H)</span><div class="checkList" style="max-height:220px;overflow:auto;border:1px solid var(--line,#d9e3e0);border-radius:10px;padding:8px">${filerAdminChecks(options.zones,selectedZones,'data-filer-machine-zone')}</div></div></div><small class="hint">Valorile sunt preluate din Aparate. Accesul este verificat dupa ambele coloane: Tip Echipament si Zona din Aparate. Sursa: Aparate (Tip Echipament, Tip aparat, Producator si Zona). Nu folosim Oras/Judet din Locatii.</small></div>`;})()}
@@ -2806,7 +2804,8 @@ async function openUser(r={}){
 async function saveUser(old={}){
   if(window.__ofreshSavingUser)return;
   const name=v("unume"), phone=v("utelefon"), pin=v("upin"), role=v("urole")||"comercial", status=v("ustatus")||"Activ";
-  if(!name||!phone||!pin)return msg("Completeaza numele, telefonul si PIN-ul.",false);
+  if(!name||!phone)return msg("Completeaza numele si telefonul.",false);
+  if(!userId(old)&&!pin)return msg("Pentru un utilizator nou, completeaza PIN-ul.",false);
   const equipmentTypes=role==="filer"?filerAdminSelectedList("data-filer-equipment"):"";
   const zones=role==="filer"?filerAdminSelectedList("data-filer-machine-zone"):"";
   if(role==="filer"&&!equipmentTypes)return msg("Selecteaza cel putin un Tip Echipament pentru contul Filer.",false);
@@ -2815,8 +2814,8 @@ async function saveUser(old={}){
   const rights=[...document.querySelectorAll('[data-right]:checked')].map(x=>x.dataset.right);
   const finalRights=(role==="administrator")?userRightsList().map(x=>x[0]):rights;
   const prefix=(role==="administrator"||role==="admin")?"ADM":role==="comercial"?"COM":role==="tehnician"?"TECH":role==="filer"?"FIL":"OP";
-  const rec={"ID Utilizator":userId(old)||uid(prefix),"Nume":name,"Telefon":phone,"PIN":pin,"Email":v("uemail"),"Rol":role,"Status":status,"Observatii":v("uobs"),"Drepturi":finalRights.join(", "),"Orase acces":old["Orase acces"]||"","Tip echipament acces":equipmentTypes,"Zone aparate acces":zones,"Data creare":old["Data creare"]||new Date().toISOString().slice(0,10)};
-  try{if(role==="filer"){const ensured=await api({action:"filerEnsureAccessColumns"});if(!ensured||ensured.success!==true)throw new Error(ensured?.error||"Nu am putut pregati coloanele de acces Filer.");}const exists=(db.Utilizatori||[]).some(x=>String(userId(x))===String(rec["ID Utilizator"]));await rawSave("Utilizatori",rec,"ID Utilizator",exists?rec["ID Utilizator"]:"");closeModal();msg("Utilizator salvat.");await load();go("utilizatori");}catch(e){msg(e.message||"Nu am putut salva utilizatorul.",false)}finally{window.__ofreshSavingUser=false}
+  const rec={"ID Utilizator":userId(old)||uid(prefix),"Nume":name,"Telefon":phone,"PIN":pin||"","Email":v("uemail"),"Rol":role,"Status":status,"Observatii":v("uobs"),"Drepturi":finalRights.join(", "),"Orase acces":old["Orase acces"]||"","Tip echipament acces":equipmentTypes,"Zone aparate acces":zones,"Data creare":old["Data creare"]||new Date().toISOString().slice(0,10)};
+  try{if(role==="filer"){const ensured=await api({action:"filerEnsureAccessColumns"});if(!ensured||ensured.success!==true)throw new Error(ensured?.error||"Nu am putut pregati coloanele de acces Filer.");}const exists=(db.Utilizatori||[]).some(x=>String(userId(x))===String(rec["ID Utilizator"]));await rawSave("Utilizatori",rec,"ID Utilizator",exists?rec["ID Utilizator"]:"");closeModal();msg(pin&&["filer","tehnician"].includes(role)?"Utilizator salvat. Configureaza PIN-ul mobil din butonul de acces.":"Utilizator salvat. Rolul si drepturile au fost sincronizate.");await load();go("utilizatori");}catch(e){msg(e.message||"Nu am putut salva utilizatorul.",false)}finally{window.__ofreshSavingUser=false}
 }
 async function deleteUser(id){if(!id)return;if(!confirm("Sigur vrei sa stergi acest utilizator?"))return;const u=(db.Utilizatori||[]).find(x=>String(userId(x))===String(id));if(u&&userIsAdmin(u)&&((db.Utilizatori||[]).filter(userIsAdmin).length<=1))return msg("Nu poti sterge singurul administrator.",false);try{const r=await api({action:"delete",sheet:"Utilizatori",idField:"ID Utilizator",idValue:id});if(r&&r.success===false)throw new Error(r.error||"Eroare stergere");msg("Utilizator sters.");await load();go("utilizatori")}catch(e){msg(e.message||"Nu am putut sterge utilizatorul.",false)}}
 async function provisionUserAccess(id,role,email,isReset=false){
