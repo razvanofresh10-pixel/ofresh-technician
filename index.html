@@ -3024,7 +3024,7 @@ async function espressoAlertRequest(action, extra={}){
 }
 function espressoAlertsPage(){
  if(!adminSession){document.getElementById("app").innerHTML='<section class="panel"><div class="emptyState">Acces disponibil doar administratorului.</div></section>';return;}
- document.getElementById("app").innerHTML='<section class="pageHero"><div><div class="eyebrow">ADMINISTRATOR</div><h2>Monitorizare alerte</h2><p>Verificare raport saptamanal pentru vizitele la espressoare.</p></div><button class="secondaryButton" onclick="loadEspressoAlertStatus()">Reincarca</button></section><div id="espressoAlertContent"><section class="panel"><div class="loading">Se verifica programarea si ultimele raportari...</div></section></div>';
+ document.getElementById("app").innerHTML='<section class="pageHero"><div><div class="eyebrow">ADMINISTRATOR</div><h2>Monitorizare alerte</h2><p>Verificare raport saptamanal Filer: aparate vizitate si numar pe fiecare utilizator.</p></div><button class="secondaryButton" onclick="loadEspressoAlertStatus()">Reincarca</button></section><div id="espressoAlertContent"><section class="panel"><div class="loading">Se verifica programarea si ultimele raportari...</div></section></div>';
  loadEspressoAlertStatus();
 }
 async function loadEspressoAlertStatus(){
@@ -3061,20 +3061,23 @@ async function loadEspressoAlertVisits(status=espressoAlertStatus){
     return !!(code&&mc&&code===mc);
    });
   };
-  const rows=interventions.filter(v=>{
-   const key=ofreshReportDateKey(v.data_interventie||v["Data interventie"]||v.Data);
-   return key&&key>=start&&key<=end;
-  }).map(v=>{
+  const dedup=new Map();
+  interventions.filter(v=>{
+   const key=ofreshReportDateKey(v.data_interventie||v["Data interventie"]||v.Data),src=v.source_data||{};
+   return key&&key>=start&&key<=end&&src.temporary_test!==true&&v.temporary_test!==true&&!ofreshReportNorm(src.test_type||v.test_type).includes("test")&&src.is_test!==true&&v.is_test!==true;
+  }).sort((a,b)=>new Date(b.data_interventie||b["Data interventie"]||b.Data||0)-new Date(a.data_interventie||a["Data interventie"]||a.Data||0)).forEach(v=>{
    const m=machineFor(v),src=v.source_data||{};
-   const dt=v.data_interventie||v["Data interventie"]||v.Data;
-   const filer=src.filer_name||src.filer||v.filer_name||v.filer||v.Filer||v["Nume Filer"]||v["Nume tehnician"]||"Neidentificat";
-   const tasks=v.operatiuni||v.Operatiuni||v["Operatiuni efectuate"]||"";
-   const operationText=Array.isArray(tasks)?tasks.join(", "):String(tasks);
-   const machineName=[v.tip_aparat||v["Tip aparat"]||m?.["Tip aparat"]||m?.["Tip Echipament"],v.serie_aparat||v["Serie Aparat"]||m?.Serie||m?.["Serie Aparat"],v.cod_ofresh||v["Cod OFRESH"]||m?.["Cod OFRESH"]].filter(Boolean).join(" · ");
-   return {date:ofreshReportDateTime(dt),filer,client:v.client||v.Client||m?.Client||m?.client||"—",address:v.adresa||v.Adresa||m?.Adresa||"—",machine:machineName||"Aparat neidentificat",operations:operationText||"—",matched:!!m};
-  }).sort((a,b)=>a.date.localeCompare(b.date));
-  if(!rows.length){host.innerHTML='<div class="emptyState">Nu exista interventii in perioada '+esc(start)+' – '+esc(end)+'.</div>';return;}
-  host.innerHTML='<div class="toolbar"><strong>'+rows.length+' interventii inregistrate</strong><span class="small">Perioada '+esc(start)+' – '+esc(end)+'</span></div><div class="tableWrap"><table class="table"><thead><tr><th>Data si ora</th><th>Filer</th><th>Client / locatie</th><th>Aparat vizitat</th><th>Operatiuni</th><th>Potrivire aparat</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td><strong>'+esc(r.filer)+'</strong></td><td>'+esc(r.client)+'<br><small>'+esc(r.address)+'</small></td><td>'+esc(r.machine)+'</td><td style="white-space:normal;min-width:180px">'+esc(r.operations)+'</td><td>'+(r.matched?'<span class="badge">Identificat</span>':'<span class="badge billingNo">Verificare aparat</span>')+'</td></tr>').join('')+'</tbody></table></div>';
+   const filer=String(src.filer_name||v.filer_name||v.filer||v.Filer||"Neidentificat");
+   const machineId=String(m?.id||v.aparat_id||v.serie_aparat||v.cod_ofresh||"");
+   if(!machineId)return;
+   const key=filer.toLowerCase()+"|"+machineId;
+   if(dedup.has(key))return;
+   dedup.set(key,{date:ofreshReportDateTime(v.data_interventie||v["Data interventie"]||v.Data),filer,client:v.client||v.Client||m?.Client||m?.client||m?.client_nume||m?.locatie||"—",code:v.cod_ofresh||v["Cod OFRESH"]||m?.["Cod OFRESH"]||m?.cod_ofresh||"",serial:v.serie_aparat||v.Serie||v["Serie Aparat"]||m?.Serie||m?.["Serie Aparat"]||m?.serie||"",machine:v.tip_aparat||v["Tip aparat"]||m?.["Tip aparat"]||[m?.Producator||m?.producator,m?.Model||m?.model].filter(Boolean).join(" ")||"—"});
+  });
+  const rows=[...dedup.values()].sort((a,b)=>a.filer.localeCompare(b.filer,"ro")||a.client.localeCompare(b.client,"ro"));
+  const count=new Set(rows.map(r=>r.code||r.serial)).size;
+  if(!rows.length){host.innerHTML='<div class="emptyState">Nu exista aparate vizitate de Filer in perioada '+esc(start)+' – '+esc(end)+'.</div>';return;}
+  host.innerHTML='<div class="toolbar"><strong>'+count+' aparate distincte vizitate</strong><span class="small">'+rows.length+' inregistrari Filer · '+esc(start)+' – '+esc(end)+'</span></div><div class="tableWrap"><table class="table"><thead><tr><th>Data vizitei</th><th>Filer</th><th>Client</th><th>Cod OFRESH</th><th>Serie aparat</th><th>Aparat</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td><strong>'+esc(r.filer)+'</strong></td><td>'+esc(r.client)+'</td><td>'+esc(r.code)+'</td><td>'+esc(r.serial)+'</td><td>'+esc(r.machine)+'</td></tr>').join('')+'</tbody></table></div>';
  }catch(e){host.innerHTML='<div class="dangerText">Nu am putut incarca lista vizitelor: '+esc(e.message||e)+'</div>';}
 }
 async function setEspressoAlertRecipient(email,active){
