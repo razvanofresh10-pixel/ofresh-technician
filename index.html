@@ -205,7 +205,23 @@ $('filerGpsBtn').onclick=async()=>{
   message('filerGpsMsg',msg,true);
  }finally{$('filerGpsBtn').disabled=false}
 };
-function openFilerMachine(id){currentFilerMachine=filerMachines.find(m=>m['ID Aparat']===id);if(!currentFilerMachine)return;$('filerMachineTitle').textContent=currentFilerMachine.Client||currentFilerMachine._location.Client;$('filerMachineInfo').textContent=machineText(currentFilerMachine);$('filerEditName').value=currentFilerMachine['Tip aparat']||currentFilerMachine.tip_aparat||'';$('filerEditCode').value=currentFilerMachine['Cod OFRESH']||currentFilerMachine.cod_ofresh||'';$('filerEditSerial').value=currentFilerMachine['Serie Aparat']||currentFilerMachine.serie||'';$('filerEditAddress').value=currentFilerMachine._location?.Adresa||currentFilerMachine.Adresa||currentFilerMachine.adresa||'';$('filerEditMsg').classList.add('hidden');$('filerAddressMsg').classList.add('hidden');$('filerGpsMsg').classList.add('hidden');renderFilerMapLinks();$('filerTasks').innerHTML=tasks.map(t=>'<label class="check"><input type="checkbox" value="'+t+'"> '+t+'</label>').join('');filerCapturedPhotos=[];renderCaptured('filerPhotoPreview',filerCapturedPhotos);$('filerNotes').value='';show('filerVisit')}
+function openFilerMachine(id){
+ currentFilerMachine=filerMachines.find(m=>String(m['ID Aparat']||m.id||'').trim()===String(id||'').trim());
+ if(!currentFilerMachine){message('filerMsg','Nu am putut identifica aparatul selectat. Reincarca lista si incearca din nou.',true);return}
+ $('filerMachineTitle').textContent=currentFilerMachine.Client||currentFilerMachine._location?.Client||'Aparat';
+ $('filerMachineInfo').textContent=machineText(currentFilerMachine);
+ $('filerEditName').value=currentFilerMachine['Tip aparat']||currentFilerMachine.tip_aparat||'';
+ $('filerEditCode').value=currentFilerMachine['Cod OFRESH']||currentFilerMachine.cod_ofresh||'';
+ $('filerEditSerial').value=currentFilerMachine['Serie Aparat']||currentFilerMachine.serie||'';
+ $('filerEditAddress').value=currentFilerMachine._location?.Adresa||currentFilerMachine.Adresa||currentFilerMachine.adresa||'';
+ $('filerEditBox').open=true;
+ $('filerEditMsg').classList.add('hidden');$('filerAddressMsg').classList.add('hidden');$('filerGpsMsg').classList.add('hidden');
+ renderFilerMapLinks();
+ $('filerTasks').innerHTML=tasks.map(t=>'<label class="check"><input type="checkbox" value="'+t+'"> '+t+'</label>').join('');
+ filerCapturedPhotos=[];renderCaptured('filerPhotoPreview',filerCapturedPhotos);$('filerNotes').value='';
+ show('filerVisit');
+ requestAnimationFrame(()=>$('filerVisit').scrollIntoView({behavior:'smooth',block:'start'}));
+}
 let pendingFilerRequestId=null,pendingFilerPhotoToken=null,pendingFilerUploads=[];
 $('filerSaveAddress').onclick=async()=>{const btn=$('filerSaveAddress');try{if(!currentFilerMachine)throw new Error('Selecteaza un aparat.');const loc=currentFilerMachine._location||{};const locationId=String(loc['ID Locatie']||loc.id||currentFilerMachine.location_id||'').trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId))throw new Error('ID-ul locatiei nu este un UUID Supabase valid. Nu am salvat nimic.');const adresa=$('filerEditAddress').value.trim();if(!adresa)throw new Error('Completeaza adresa locatiei.');btn.disabled=true;message('filerAddressMsg','Salvez adresa locatiei...');await api('filerUpdateLocation',{locationId,adresa});const id=String(currentFilerMachine['ID Aparat']||currentFilerMachine.id);await loadFilerData();openFilerMachine(id);message('filerAddressMsg','Adresa locatiei a fost actualizata.');}catch(e){message('filerAddressMsg',e.message,true)}finally{btn.disabled=false}};
 $('filerSaveMachine').onclick=async()=>{const btn=$('filerSaveMachine');try{if(!currentFilerMachine)throw new Error('Selecteaza un aparat.');const machineId=String(currentFilerMachine['ID Aparat']||currentFilerMachine.id||'').trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId))throw new Error('ID-ul aparatului nu este un UUID valid. Nu am salvat nimic.');const denumire=$('filerEditName').value.trim(),codOfresh=$('filerEditCode').value.trim(),serie=$('filerEditSerial').value.trim();if(!denumire&&!codOfresh&&!serie)throw new Error('Completeaza cel putin un camp.');btn.disabled=true;message('filerEditMsg','Salvez modificarile...');await api('filerUpdateMachine',{machineId,denumire,codOfresh,serie});const id=machineId;await loadFilerData();openFilerMachine(id);$('filerEditBox').open=false;message('filerEditMsg','Datele aparatului au fost actualizate.');}catch(e){message('filerEditMsg',e.message,true)}finally{btn.disabled=false}};
