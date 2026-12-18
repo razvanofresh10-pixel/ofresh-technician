@@ -2983,8 +2983,47 @@ async function loadEspressoAlertStatus(){
   const last=d.last_report;
   const recipients=(d.recipients||[]).map(x=>'<span class="badge '+(x.active?'':'billingNo')+'">'+esc(x.email)+' · '+(x.active?'Activ':'Inactiv')+'</span> <button class="secondaryButton" style="padding:4px 8px;margin:2px" data-email="'+esc(x.email)+'" onclick="setEspressoAlertRecipient(this.dataset.email,'+(!x.active)+')">'+(x.active?'Dezactiveaza':'Activeaza')+'</button>').join(' ');
   const lastText=last?(last.status==="sent"?'Trimis la '+new Date(last.sent_at).toLocaleString('ro-RO'):'Eroare la ultima trimitere'):'Nu exista inca o raportare automata in istoric.';
-  host.innerHTML='<div class="reportGrid"><div class="reportCard"><span>Espressoare active</span><strong>'+d.active_count+'</strong><small>Lista se actualizeaza automat din Supabase</small></div><div class="reportCard"><span>Vizitate in saptamana</span><strong>'+d.visited_count+'</strong><small>'+esc(d.week_start)+' – '+esc(d.week_end)+'</small></div><div class="reportCard"><span>Nevizitate in saptamana</span><strong>'+d.not_visited_count+'</strong><small>Fara interventie in perioada raportata</small></div><div class="reportCard"><span>Programare</span><strong style="font-size:20px">Luni · 08:00</strong><small>Ora Romaniei (Europe/Bucharest)</small></div></div><section class="panel"><div class="panelHeader"><div><h3>Starea notificarii</h3><p>Raport automat trimis prin email.</p></div><span class="badge">Programare activa</span></div><p><b>Ultima trimitere:</b> '+esc(lastText)+'</p><p><b>Destinatari:</b></p><div class="right">'+(recipients||'<span class="small">Nu sunt destinatari configurati.</span>')+'</div><p class="small" style="margin-top:12px">Raportul include toate espressoarele active, inclusiv aparatele adaugate ulterior. Aparatele retrase/inactive sunt excluse.</p><div class="right" style="margin-top:16px"><button class="primaryButton" id="espressoAlertTestBtn" onclick="sendEspressoAlertTest()">Trimite raport de test</button><button class="secondaryButton" onclick="loadEspressoAlertStatus()">Actualizeaza datele</button></div><div id="espressoAlertTestResult" class="small" style="margin-top:10px"></div></section>';
+  host.innerHTML='<div class="reportGrid"><div class="reportCard"><span>Espressoare active</span><strong>'+d.active_count+'</strong><small>Lista se actualizeaza automat din Supabase</small></div><div class="reportCard"><span>Vizitate in saptamana</span><strong>'+d.visited_count+'</strong><small>'+esc(d.week_start)+' – '+esc(d.week_end)+'</small></div><div class="reportCard"><span>Nevizitate in saptamana</span><strong>'+d.not_visited_count+'</strong><small>Fara interventie in perioada raportata</small></div><div class="reportCard"><span>Programare</span><strong style="font-size:20px">Luni · 08:00</strong><small>Ora Romaniei (Europe/Bucharest)</small></div></div><section class="panel" id="espressoAlertVisitsPanel"><div class="panelHeader"><div><h3>Aparate vizitate in saptamana</h3><p>Lista exacta a espressoarelor la care s-au inregistrat interventii, cu Filerul si data vizitei.</p></div><button class="secondaryButton" onclick="loadEspressoAlertVisits(espressoAlertStatus)">Actualizeaza vizitele</button></div><div id="espressoAlertVisits"><div class="loading">Se incarca interventiile si aparatele...</div></div></section><section class="panel"><div class="panelHeader"><div><h3>Starea notificarii</h3><p>Raport automat trimis prin email.</p></div><span class="badge">Programare activa</span></div><p><b>Ultima trimitere:</b> '+esc(lastText)+'</p><p><b>Destinatari:</b></p><div class="right">'+(recipients||'<span class="small">Nu sunt destinatari configurati.</span>')+'</div><p class="small" style="margin-top:12px">Raportul include toate espressoarele active, inclusiv aparatele adaugate ulterior. Aparatele retrase/inactive sunt excluse.</p><div class="right" style="margin-top:16px"><button class="primaryButton" id="espressoAlertTestBtn" onclick="sendEspressoAlertTest()">Trimite raport de test</button><button class="secondaryButton" onclick="loadEspressoAlertStatus()">Actualizeaza datele</button></div><div id="espressoAlertTestResult" class="small" style="margin-top:10px"></div></section>';
+  loadEspressoAlertVisits(d);
  }catch(e){host.innerHTML='<section class="panel"><div class="dangerText"><b>Nu s-a putut verifica alerta.</b><p>'+esc(e.message||e)+'</p><button class="secondaryButton" onclick="loadEspressoAlertStatus()">Incearca din nou</button></div></section>';}
+}
+async function loadEspressoAlertVisits(status=espressoAlertStatus){
+ const host=document.getElementById("espressoAlertVisits");if(!host)return;
+ try{
+  if(!status?.week_start||!status?.week_end)throw new Error("Perioada raportului nu este disponibila.");
+  await ensureAdminSheetList(["Aparate","Interventii Espressoare"]);
+  const start=ofreshReportDateKey(status.week_start),end=ofreshReportDateKey(status.week_end);
+  const machines=Array.isArray(db.Aparate)?db.Aparate:[];
+  const interventions=Array.isArray(db["Interventii Espressoare"])?db["Interventii Espressoare"]:[];
+  const activeEspresso=machines.filter(m=>["esp","espresso","espressoare"].includes(ofreshReportNorm(m["Tip Echipament"]||m["Tip echipament"]||m.tipEchipament||m.tip_echipament))&&["activ","active"].includes(ofreshReportNorm(m.Status||m.status||"Activ"))&&!m["Data Retragere"]&&!m["Data retragere"]&&!m.data_retragere);
+  const machineFor=v=>{
+   const ids=[v.aparat_id,v.machineId,v.machine_id,v["ID Aparat"]].filter(Boolean).map(String);
+   const serial=String(v.serie_aparat||v.Serie||v["Serie Aparat"]||v["Serie aparat"]||"").trim();
+   const code=String(v.cod_ofresh||v["Cod OFRESH"]||"").trim();
+   return activeEspresso.find(m=>{
+    const mids=[m.id,m.uuid,m["ID Aparat"],m.idAparat].filter(Boolean).map(String);
+    if(ids.some(id=>mids.includes(id)))return true;
+    const ms=String(m.Serie||m["Serie Aparat"]||m.serie||"").trim();
+    if(serial&&ms&&serial===ms)return true;
+    const mc=String(m["Cod OFRESH"]||m.cod_ofresh||"").trim();
+    return !!(code&&mc&&code===mc);
+   });
+  };
+  const rows=interventions.filter(v=>{
+   const key=ofreshReportDateKey(v.data_interventie||v["Data interventie"]||v.Data);
+   return key&&key>=start&&key<=end;
+  }).map(v=>{
+   const m=machineFor(v),src=v.source_data||{};
+   const dt=v.data_interventie||v["Data interventie"]||v.Data;
+   const filer=src.filer_name||src.filer||v.filer_name||v.filer||v.Filer||v["Nume Filer"]||v["Nume tehnician"]||"Neidentificat";
+   const tasks=v.operatiuni||v.Operatiuni||v["Operatiuni efectuate"]||"";
+   const operationText=Array.isArray(tasks)?tasks.join(", "):String(tasks);
+   const machineName=[v.tip_aparat||v["Tip aparat"]||m?.["Tip aparat"]||m?.["Tip Echipament"],v.serie_aparat||v["Serie Aparat"]||m?.Serie||m?.["Serie Aparat"],v.cod_ofresh||v["Cod OFRESH"]||m?.["Cod OFRESH"]].filter(Boolean).join(" · ");
+   return {date:ofreshReportDateTime(dt),filer,client:v.client||v.Client||m?.Client||m?.client||"—",address:v.adresa||v.Adresa||m?.Adresa||"—",machine:machineName||"Aparat neidentificat",operations:operationText||"—",matched:!!m};
+  }).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!rows.length){host.innerHTML='<div class="emptyState">Nu exista interventii in perioada '+esc(start)+' – '+esc(end)+'.</div>';return;}
+  host.innerHTML='<div class="toolbar"><strong>'+rows.length+' interventii inregistrate</strong><span class="small">Perioada '+esc(start)+' – '+esc(end)+'</span></div><div class="tableWrap"><table class="table"><thead><tr><th>Data si ora</th><th>Filer</th><th>Client / locatie</th><th>Aparat vizitat</th><th>Operatiuni</th><th>Potrivire aparat</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td><strong>'+esc(r.filer)+'</strong></td><td>'+esc(r.client)+'<br><small>'+esc(r.address)+'</small></td><td>'+esc(r.machine)+'</td><td style="white-space:normal;min-width:180px">'+esc(r.operations)+'</td><td>'+(r.matched?'<span class="badge">Identificat</span>':'<span class="badge billingNo">Verificare aparat</span>')+'</td></tr>').join('')+'</tbody></table></div>';
+ }catch(e){host.innerHTML='<div class="dangerText">Nu am putut incarca lista vizitelor: '+esc(e.message||e)+'</div>';}
 }
 async function setEspressoAlertRecipient(email,active){
  const result=document.getElementById("espressoAlertTestResult");
