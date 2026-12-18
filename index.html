@@ -4456,6 +4456,10 @@ function filerOpenMachine(row){filerSelectedMachineRow=row;const found=filerFind
 function filerRenderMachine(){
   const renderStarted=performance.now();
   const found=filerFindMachine(filerSelectedMachineRow);if(!found){filerView='location';return filerRenderLocation();}
+  // Dismiss any stale full-screen modal layer BEFORE drawing the machine page,
+  // otherwise it can sit above the page and swallow the first tap on "Modifica date".
+  const staleModalRoot=document.getElementById('modalRoot');
+  if(staleModalRoot){staleModalRoot.innerHTML='';staleModalRoot.style.setProperty('display','none','important');staleModalRoot.style.setProperty('visibility','hidden','important');staleModalRoot.style.setProperty('pointer-events','none','important');}
   const {location:l,machine:m}=found;
   document.getElementById('app').innerHTML=`<div class="techHome"><section class="welcome"><div><div class="eyebrow">FISA ESPRESSOR</div><h2>${esc(m['Tip aparat']||m.Model||m.Producator||'Espressor')}</h2><p>${esc(l.Client||'')} · ${esc(l.Zona||'')}</p></div><button class="secondaryButton" onclick="filerOpenLocation(${JSON.stringify(filerLocationKey(l)).replace(/"/g,'&quot;')})">Inapoi</button></section>
   <section class="panel"><div class="panelHeader"><div><h3>Date aparat</h3><p>Poti completa sau corecta seria si Codul OFRESH.</p></div><button class="secondaryButton" type="button" data-machine-id="${esc(String(m["ID Aparat"]||m.id||m.id_aparat||""))}" onclick="filerEditMachine(this.dataset.machineId)">Modifica date</button></div>
@@ -4472,7 +4476,8 @@ function filerEditMachine(row){
   const machineId=String(m['ID Aparat']||m.id||m.id_aparat||'').trim();
   const locationId=String(l['ID Locatie']||l.id||l.location_id||'').trim();
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(machineId)){msg('ID-ul aparatului lipseste sau nu este UUID Supabase: '+machineId,false);return;}
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(locationId)){msg('ID-ul locatiei lipseste sau nu este UUID Supabase: '+locationId,false);return;}
+  // Codul OFRESH si seria se pot modifica independent de adresa locatiei.
+  // Validam ID-ul locatiei doar daca utilizatorul chiar modifica adresa.
   const app=document.getElementById('app');
   if(!app){msg('Nu gasesc zona de editare a aplicatiei.',false);return;}
   // Remove any leftover modal backdrop: its full-screen layer was intercepting taps on the inline editor.
@@ -4495,12 +4500,12 @@ async function filerSaveMachine(machineId,locationId){
   const name=v('filerName').trim(),code=v('filerCode').trim(),serial=v('filerSerial').trim(),address=v('filerAddress').trim();
   if(!name&&!code&&!serial&&!address)return msg('Modifica cel putin un camp.',false);
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(machineId||'')))throw new Error('ID-ul aparatului nu este un UUID Supabase valid.');
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(locationId||'')))throw new Error('ID-ul locatiei nu este un UUID Supabase valid.');
   if(name||code||serial){
     const r=await api({action:'filerUpdateMachine',machineId:String(machineId),denumire:name,codOfresh:code,serie:serial});
     if(!r||r.success!==true)throw new Error(r?.error||'Datele aparatului nu au putut fi salvate.');
   }
   if(address){
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(locationId||'')))throw new Error('ID-ul locatiei lipseste sau nu este un UUID Supabase valid. Codul si seria nu au fost afectate.');
     const r=await api({action:'filerUpdateLocation',locationId:String(locationId),adresa:address});
     if(!r||r.success!==true)throw new Error(r?.error||'Adresa locatiei nu a putut fi salvata.');
   }
