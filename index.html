@@ -4229,7 +4229,7 @@ async function exportSheet(sheet,filename){try{
     // Export operational curat: fara UUID-uri sau metadate de migrare.
     // Asocierea se face intern prin ID Aparat, dar identificatorul nu este expus in Excel.
     await ensureAdminSheetList(["Aparate","Clienti","Locatii"]);
-    sourceRows=(Array.isArray(db.Filtre)?db.Filtre:[]).filter(f=>f.temporary_test!==true&&String(f.temporary_test||"").toLowerCase()!=="true"&&!String(f.test_type||f.testType||"").toLowerCase().includes("test")&&!String(f["Tip filtru"]||f.tipFiltru||"").toUpperCase().includes("TEST ALERTA"));
+    sourceRows=(Array.isArray(db.Filtre)?db.Filtre:[]).filter(f=>f.temporary_test!==true&&String(f.temporary_test||"").toLowerCase()!=="true"&&!String(f.test_type||f.testType||"").trim()&&!String(f["Tip filtru"]||f.tipFiltru||"").toUpperCase().includes("TEST ALERTA"));
     const machines=Array.isArray(db.Aparate)?db.Aparate:[];
     const machineIndex=new Map();
     machines.forEach(m=>{
