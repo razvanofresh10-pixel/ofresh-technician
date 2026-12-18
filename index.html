@@ -2651,6 +2651,8 @@ function commercialPage(){
         <h3>Export rapoarte</h3>
         <p>Toate exporturile OFRESH sunt centralizate aici.</p>
         <div class="commercialDashActions" style="justify-content:flex-start;margin-top:12px">
+          <button type="button" onclick="exportSheet('Interventii','OFRESH_Interventii_Purificatoare.xlsx')">Export Interventii Purificatoare</button>
+          <button type="button" onclick="exportSheet('Interventii Espressoare','OFRESH_Interventii_Espressoare.xlsx')">Export Interventii Espressoare</button>
           <button type="button" onclick="setCommercialActiveButton('invoice');exportCommercialInvoice()">Export De facturat</button>
         </div>
       </section>
@@ -4157,8 +4159,10 @@ async function exportSheet(sheet,filename){try{
     if(!photoSheet.length){await ensureAdminSheetList(["Poze Interventii"]);photoSheet=db["Poze Interventii"]||[];}
     rows=ofreshAddPhotoDetails(sourceRows,photoSheet);
   }else if(sheet==="Interventii Espressoare"){
+    // Reincarca foile dedicate inainte de export; atasamentele raman legate prin ID interventie.
     await ensureAdminSheetList(["Interventii Espressoare","Poze Interventii Espressoare"]);
-    sourceRows=db["Interventii Espressoare"]||[];photoSheet=db["Poze Interventii Espressoare"]||[];
+    sourceRows=Array.isArray(db["Interventii Espressoare"])?db["Interventii Espressoare"]:[];
+    photoSheet=Array.isArray(db["Poze Interventii Espressoare"])?db["Poze Interventii Espressoare"]:[];
     rows=ofreshAddPhotoDetails(sourceRows,photoSheet);
   }else if(sheet==="Aparate"){
     // Export curat pentru utilizare operationala. Metadatele de migrare, UUID-urile interne,
@@ -4243,8 +4247,8 @@ async function exportSheet(sheet,filename){try{
     ws["!cols"]=[{wch:24},{wch:12},{wch:12},{wch:14},{wch:14},{wch:12},{wch:22},{wch:20},{wch:16},{wch:22},{wch:30}];
   }
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Raport");XLSX.writeFile(wb,filename);
-  if(sheet==="Interventii")msg("Export interventii generat. Fotografiile sunt disponibile prin linkurile Deschide poza, cu data/ora salvata.",true);
-  else if(sheet==="Interventii Espressoare")msg("Export interventii espressoare generat. Avizele si fotografiile sunt linkuri clicabile, ca in aplicatie.",true);
+  if(sheet==="Interventii")msg("Export interventii purificatoare generat: "+rows.length+" interventii. Fotografiile sunt linkuri clicabile.",true);
+  else if(sheet==="Interventii Espressoare")msg("Export interventii espressoare generat: "+rows.length+" interventii. Avizele si fotografiile sunt linkuri clicabile.",true);
   else if(sheet==="Stoc")msg("Export stoc generat cu intrari, consum si cantitatea disponibila.",true);
 }catch(e){msg(e?.message||"Export Excel necesita conexiune la internet.",false)}}
 async function exportInvoice(){try{
