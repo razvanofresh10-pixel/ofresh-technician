@@ -2505,66 +2505,28 @@ function commercialExportFilterRows(){
 }
 async function exportCommercialWorkbook(){
   try{
-    if(!await ensureCommercialHistory()) return;
-    const includeEspresso=commercialHasEspressoAccess();
-    if(includeEspresso && !await ensureCommercialEspressoHistory()) return;
     await excelReady();
-    const aparate=commercialActiveMachineRows();
-    const filtre=commercialExportFilterRows();
-    const interventii=(commercialDb.Interventii||[]).map(i=>({...i}));
-    // Fotografiile interventiilor pentru apa sunt salvate separat in Drive; includem linkuri clicabile.
-    const photoUrlsFor = row => commercialPhotoLinks(row);
-    const intRows=interventii.map(row=>{const clean={...row};delete clean.Fotografii;delete clean.Fotografie;delete clean.Poze;delete clean.Poza;delete clean.Photos;delete clean.Photo;return {...clean,__photoUrls:photoUrlsFor(row)};});
-    const maxPhotos=Math.max(0,...intRows.map(r=>r.__photoUrls.length));
-    const excelInterventii=intRows.map(r=>{const out={};Object.keys(r).filter(k=>k!=='__photoUrls').forEach(k=>out[k]=r[k]);for(let p=0;p<maxPhotos;p++)out['Fotografie '+(p+1)]=r.__photoUrls[p]?'Deschide poza':'';return out;});
+    // Export Comercial simplificat: doar coloanele aprobate, fara campuri tehnice interne.
+    const rows=commercialActiveMachineRows().map(m=>({
+      "Client": commercialMachineClient(m)||machineClient(m)||"",
+      "Cod OFRESH": m["Cod OFRESH"]||m.codOfresh||"",
+      "Tip aparat": machineType(m)||"",
+      "Serie aparat": m["Serie Aparat"]||m.Serie||m.serie||"",
+      "Judet": commercialCountyForMachine(m)||"",
+      "Adresa": m.Adresa||m.adresa||"",
+      "Zona": m.Zona||m.zona||"",
+      "Status aparat": m.Status||m.status||"Activ"
+    }));
+    const headers=["Client","Cod OFRESH","Tip aparat","Serie aparat","Judet","Adresa","Zona","Status aparat"];
+    const data=rows.length?rows:[{"Informatii":"Nu exista aparate active."}];
+    const ws=XLSX.utils.json_to_sheet(data,{header:rows.length?headers:["Informatii"]});
+    ofreshStyleWorksheetHeader(ws);
+    ws["!cols"]=rows.length?[{wch:28},{wch:18},{wch:20},{wch:22},{wch:16},{wch:34},{wch:20},{wch:16}]:[{wch:38}];
     const wb=XLSX.utils.book_new();
-    const wsA=XLSX.utils.json_to_sheet(aparate.length?aparate:[{"Informatii":"Nu exista aparate active."}]);
-    const wsF=XLSX.utils.json_to_sheet(filtre.length?filtre:[{"Informatii":"Nu exista inregistrari de filtre."}]);
-    const wsI=XLSX.utils.json_to_sheet(excelInterventii.length?excelInterventii:[{"Informatii":"Nu exista interventii returnate de server."}]);
-    [wsA,wsF,wsI].forEach(ofreshStyleWorksheetHeader);
-    if(excelInterventii.length&&maxPhotos){
-      const headers=Object.keys(excelInterventii[0]);
-      for(let r=0;r<intRows.length;r++){
-        for(let p=0;p<maxPhotos;p++){
-          const url=intRows[r].__photoUrls[p]; if(!url)continue;
-          const col=headers.indexOf('Fotografie '+(p+1)); if(col<0)continue;
-          const addr=XLSX.utils.encode_cell({r:r+1,c:col});
-          if(wsI[addr])wsI[addr].l={Target:url,Tooltip:'Deschide poza in Google Drive'};
-        }
-      }
-    }
-    XLSX.utils.book_append_sheet(wb,wsA,"Aparate active");
-    XLSX.utils.book_append_sheet(wb,wsF,"Schimbari filtre");
-    XLSX.utils.book_append_sheet(wb,wsI,"Interventii purificatoare");
-    let espressoCount=0;
-    if(includeEspresso){
-      const espressoRows=(commercialEspressoHistory||[]).map(r=>({...r}));
-      const espressoPhotoRows=espressoRows.map(row=>({row,urls:commercialEspressoPhotoLinks(row)}));
-      const maxEspressoPhotos=Math.max(0,...espressoPhotoRows.map(x=>x.urls.length));
-      const espressoExportRows=espressoPhotoRows.map(({row,urls})=>{
-        const out={...row};
-        delete out.Fotografii;delete out.fotografii;delete out.Fotografie;delete out.Poze;
-        out['Numar fotografii']=urls.length;
-        for(let i=0;i<maxEspressoPhotos;i++)out['Fotografie '+(i+1)]=urls[i]?(filerNormalizeAccessValue(urls[i].categorie).includes('aviz')?'Deschide aviz':'Deschide poza'):'';
-        return out;
-      });
-      const wsE=XLSX.utils.json_to_sheet(espressoExportRows.length?espressoExportRows:[{'Informatii':'Nu exista interventii pentru espressoare.'}]);
-      ofreshStyleWorksheetHeader(wsE);
-      if(espressoExportRows.length&&maxEspressoPhotos){
-        const headers=Object.keys(espressoExportRows[0]);
-        for(let r=0;r<espressoPhotoRows.length;r++)for(let p=0;p<maxEspressoPhotos;p++){
-          const photo=espressoPhotoRows[r].urls[p];if(!photo)continue;
-          const col=headers.indexOf('Fotografie '+(p+1));if(col<0)continue;
-          const cell=XLSX.utils.encode_cell({r:r+1,c:col});
-          if(wsE[cell])wsE[cell].l={Target:photo.url,Tooltip:filerNormalizeAccessValue(photo.categorie).includes('aviz')?'Deschide aviz in Google Drive':'Deschide poza in Google Drive'};
-        }
-      }
-      XLSX.utils.book_append_sheet(wb,wsE,'Interventii Espressoare');
-      espressoCount=espressoRows.length;
-    }
-    XLSX.writeFile(wb,"OFRESH_Export_Complet.xlsx");
-    msg(`Export generat: ${aparate.length} aparate active, ${filtre.length} inregistrari filtre, ${interventii.length} interventii${includeEspresso?`, ${espressoCount} interventii espressoare`:''}. Fotografiile si avizele sunt incluse ca linkuri clicabile.`);
-  }catch(e){msg(e?.message||"Nu am putut genera exportul complet. Verifica internetul si incearca din nou.",false)}
+    XLSX.utils.book_append_sheet(wb,ws,"Aparate Comerciale");
+    XLSX.writeFile(wb,"OFRESH_Export_Comercial.xlsx");
+    msg("Export Comercial simplificat generat: "+rows.length+" aparate, 8 coloane utile.");
+  }catch(e){msg(e?.message||"Nu am putut genera exportul Comercial.",false)}
 }
 // Pastreaza compatibilitatea cu eventuale apeluri vechi; toate exporta acelasi fisier complet.
 
