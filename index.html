@@ -2491,17 +2491,23 @@ function commercialActiveMachineRows(){
 function commercialExportFilterRows(){
   const previousSearch=searchTerm, previousCounty=commercialCounty;
   searchTerm=""; commercialCounty="";
-  const allRows=commercialFilterRows();
-  searchTerm=previousSearch; commercialCounty=previousCounty;
-  return allRows.map(x=>({
-    ...x.f,
-    Client: machineClient(x.machine),
-    "Cod OFRESH": x.machine["Cod OFRESH"]||"",
-    "Serie Aparat": x.machine["Serie Aparat"]||x.machine.Serie||x.machine.serie||"",
-    Judet: commercialCountyForMachine(x.machine),
-    Adresa: x.machine.Adresa||x.machine.adresa||x.loc.Adresa||x.loc.adresa||"",
-    Zona: x.machine.Zona||x.machine.zona||x.loc.Zona||x.loc.zona||""
-  }));
+  let allRows=[];
+  try{allRows=commercialFilterRows();}finally{searchTerm=previousSearch;commercialCounty=previousCounty;}
+  return allRows.map(x=>{
+    const f=x?.f||{}, machine=x?.machine||{}, loc=x?.loc||{};
+    return {
+      ...f,
+      f,
+      machine,
+      loc,
+      Client: commercialMachineClient(machine)||machineClient(machine)||"",
+      "Cod OFRESH": machine["Cod OFRESH"]||machine.codOfresh||"",
+      "Serie Aparat": machine["Serie Aparat"]||machine.Serie||machine.serie||"",
+      Judet: commercialCountyForMachine(machine)||"",
+      Adresa: machine.Adresa||machine.adresa||loc.Adresa||loc.adresa||"",
+      Zona: machine.Zona||machine.zona||loc.Zona||loc.zona||""
+    };
+  });
 }
 async function exportCommercialWorkbook(){
   try{
