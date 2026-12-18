@@ -1198,8 +1198,13 @@ async function go(p){
     cancelAdminModuleWarmup();
   }
   const token=++ofreshNavigationToken;
-  // Reincarca lista tehnicienilor din Supabase la fiecare intrare in pagina.
-  if(adminSession && p==="tehnicieni") ofreshLoadedSheets.delete("Tehnicieni");
+  // Reincarca lista tehnicienilor din Supabase la fiecare intrare. Asteapta orice incarcare veche in curs inainte de invalidare, altfel raspunsul vechi poate marca foaia drept incarcata si poate lasa lista goala/stale.
+  if(adminSession && p==="tehnicieni"){
+    const pendingTechnicians=ofreshSheetLoadPromises.get("Tehnicieni");
+    if(pendingTechnicians) await pendingTechnicians.catch(()=>{});
+    ofreshLoadedSheets.delete("Tehnicieni");
+    ofreshSheetLoadPromises.delete("Tehnicieni");
+  }
   if(adminSession) enterAdminCleanMode();
   document.getElementById("pageTitle").textContent=pages[p]||"";
   document.getElementById("crumb").textContent=pages[p]||"";
