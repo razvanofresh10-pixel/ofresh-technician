@@ -2558,11 +2558,41 @@ async function exportCommercialWorkbook(){
     ofreshStyleWorksheetHeader(wsFilters);
     wsFilters["!cols"]=[{wch:28},{wch:18},{wch:22},{wch:16},{wch:34},{wch:20},{wch:22},{wch:22},{wch:18},{wch:18},{wch:22},{wch:14},{wch:30}];
 
-    const interventionRows=historyReady?(commercialDb.Interventii||[]).map(row=>({...row})):[];
+    // Exportam istoricul purificatoarelor cu aceleasi informatii afisate in pagina dedicata.
+    const interventionRows=historyReady?(commercialDb.Interventii||[]).map(i=>{
+      const machine=commercialMachineForIntervention(i)||{};
+      const loc=commercialFindLocationForMachine(machine)||{};
+      const photos=commercialPhotoLinks(i);
+      const extra=[
+        val(i,"Piese schimbate","Piese schimbate ","Piese")?"Piese: "+val(i,"Piese schimbate","Piese schimbate ","Piese"):"",
+        val(i,"Observatii","Observații","Observatii interventie")?"Observatii: "+val(i,"Observatii","Observații","Observatii interventie"):"",
+        val(i,"Status","status")?"Status: "+val(i,"Status","status"):"",
+        val(i,"Tip filtru","tipFiltru")?"Tip filtru: "+val(i,"Tip filtru","tipFiltru"):"",
+        val(i,"Urmator schimb","Urmator schimb filtru")?"Urmator schimb: "+val(i,"Urmator schimb","Urmator schimb filtru"):"",
+        val(i,"Urmatoarea interventie","urmatoareaInterventie")?"Urmatoarea interventie: "+val(i,"Urmatoarea interventie","urmatoareaInterventie"):"",
+        "De facturat: "+(String(val(i,"De facturat","deFacturat")).toUpperCase()==="DA"||i.deFacturat===true?"DA":"NU"),
+        val(i,"Solicitare client","solicitareClient")?"Solicitare: "+val(i,"Solicitare client","solicitareClient"):"",
+        val(i,"motivFacturare","Motiv facturare","Motiv facturare client")?"Motiv facturare: "+val(i,"motivFacturare","Motiv facturare","Motiv facturare client"):""
+      ].filter(Boolean).join(" | ");
+      return {
+        "Data":val(i,"Data","data"),
+        "ID interventie":val(i,"ID Interventie","ID interventie","ID","id"),
+        "Client":val(i,"Client","client","Locatie","locatie")||machineClient(machine),
+        "Locatie / adresa":val(i,"Locatie","Adresa","adresa")||machine.Adresa||loc.Adresa||"",
+        "Aparat":val(i,"Aparat","aparat","Tip aparat")||machineType(machine),
+        "ID aparat":val(i,"ID Aparat","aparatId"),
+        "Tehnician":val(i,"Tehnician","tehnician"),
+        "Tip interventie":val(i,"Tip interventie","tipInterventie"),
+        "Operatiuni efectuate":val(i,"Operatiuni efectuate","Operatiuni","operatiuni"),
+        "Fotografii":photos.join(" | "),
+        "Detalii suplimentare":extra
+      };
+    }):[];
     const wsInterventions=interventionRows.length
-      ?ofreshInterventionWorksheet(interventionRows)
+      ?XLSX.utils.json_to_sheet(interventionRows)
       :XLSX.utils.json_to_sheet([{"Informatii":historyReady?"Nu exista interventii inregistrate.":"Istoricul interventiilor nu a putut fi incarcat. Exportati din nou dupa verificarea conexiunii."}]);
     ofreshStyleWorksheetHeader(wsInterventions);
+    wsInterventions["!cols"]=[{wch:20},{wch:20},{wch:30},{wch:36},{wch:28},{wch:18},{wch:22},{wch:26},{wch:55},{wch:45},{wch:60}];
 
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,wsMachines,"Aparate");
