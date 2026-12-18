@@ -2540,23 +2540,18 @@ async function exportCommercialWorkbook(){
       const f=x.f||{};
       return {
         "Client":x.Client||"",
-        "Cod OFRESH":x["Cod OFRESH"]||"",
-        "Serie aparat":x["Serie Aparat"]||"",
         "Judet":x.Judet||"",
-        "Adresa":x.Adresa||"",
-        "Zona":x.Zona||"",
-        "Model aparat":machineType(x.machine)||"",
+        "Aparat":machineType(x.machine)||"",
+        "Serie aparat":x["Serie Aparat"]||"",
         "Tip filtru":f["Tip filtru"]||f.tipFiltru||"",
-        "Data montare":f["Data montare"]||f["Data montarii"]||f.dataMontare||"",
-        "Data schimbarii":f["Data schimbarii"]||f["Data schimbării"]||f.dataSchimbarii||"",
+        "Data schimbarii":f["Data schimbarii"]||f["Data schimbării"]||f.dataSchimbarii||f["Data montare"]||f["Data montarii"]||f.dataMontare||"",
         "Urmatoarea schimbare":f["Urmatoarea schimbare"]||f["Data urmatoarei schimbari"]||f["Data următoarei schimbări"]||f.scadenta||"",
-        "Status":f.Status||f.status||"",
-        "Observatii":f.Observatii||f["Observații"]||f.observatii||""
+        "Status":f.Status||f.status||""
       };
     });
     const wsFilters=XLSX.utils.json_to_sheet(filterRows.length?filterRows:[{"Informatii":"Nu exista inregistrari de filtre."}]);
     ofreshStyleWorksheetHeader(wsFilters);
-    wsFilters["!cols"]=[{wch:28},{wch:18},{wch:22},{wch:16},{wch:34},{wch:20},{wch:22},{wch:22},{wch:18},{wch:18},{wch:22},{wch:14},{wch:30}];
+    wsFilters["!cols"]=[{wch:30},{wch:18},{wch:30},{wch:22},{wch:22},{wch:20},{wch:22},{wch:16}];
 
     // Exportam istoricul purificatoarelor cu aceleasi informatii afisate in pagina dedicata.
     const interventionRows=historyReady?(commercialDb.Interventii||[]).map(i=>{
@@ -2570,54 +2565,55 @@ async function exportCommercialWorkbook(){
         return found&&row[found]!==undefined&&row[found]!==null?String(row[found]):"";
       };
       const machine=commercialMachineForIntervention(i)||{};
-      const loc=commercialFindLocationForMachine(machine)||{};
       const photos=commercialPhotoLinks(i);
-      const extra=[
-        val(i,"Piese schimbate","Piese schimbate ","Piese")?"Piese: "+val(i,"Piese schimbate","Piese schimbate ","Piese"):"",
-        val(i,"Observatii","Observații","Observatii interventie")?"Observatii: "+val(i,"Observatii","Observații","Observatii interventie"):"",
-        val(i,"Status","status")?"Status: "+val(i,"Status","status"):"",
-        val(i,"Tip filtru","tipFiltru")?"Tip filtru: "+val(i,"Tip filtru","tipFiltru"):"",
-        val(i,"Urmator schimb","Urmator schimb filtru")?"Urmator schimb: "+val(i,"Urmator schimb","Urmator schimb filtru"):"",
-        val(i,"Urmatoarea interventie","urmatoareaInterventie")?"Urmatoarea interventie: "+val(i,"Urmatoarea interventie","urmatoareaInterventie"):"",
-        "De facturat: "+(String(val(i,"De facturat","deFacturat")).toUpperCase()==="DA"||i.deFacturat===true?"DA":"NU"),
-        val(i,"Solicitare client","solicitareClient")?"Solicitare: "+val(i,"Solicitare client","solicitareClient"):"",
-        val(i,"motivFacturare","Motiv facturare","Motiv facturare client")?"Motiv facturare: "+val(i,"motivFacturare","Motiv facturare","Motiv facturare client"):""
-      ].filter(Boolean).join(" | ");
       return {
-        "Data":val(i,"Data","data"),
-        "ID interventie":val(i,"ID Interventie","ID interventie","ID","id"),
+        "Data interventiei":val(i,"Data/Ora interventie","Data ora interventie","Data","data"),
         "Client":val(i,"Client","client","Locatie","locatie")||machineClient(machine),
-        "Locatie / adresa":val(i,"Locatie","Adresa","adresa")||machine.Adresa||loc.Adresa||"",
+        "Judet":commercialCountyForMachine(machine)||val(i,"Judet","Judet locatie"),
         "Aparat":val(i,"Aparat","aparat","Tip aparat")||machineType(machine),
-        "ID aparat":val(i,"ID Aparat","aparatId"),
-        "Tehnician":val(i,"Tehnician","tehnician"),
+        "Serie aparat":machine["Serie Aparat"]||machine.Serie||machine.serie||val(i,"Serie aparat","Serie Aparat"),
+        "Tehnician":val(i,"Filler","Filer","Tehnician","tehnician"),
         "Tip interventie":val(i,"Tip interventie","tipInterventie"),
         "Operatiuni efectuate":val(i,"Operatiuni efectuate","Operatiuni","operatiuni"),
-        "Fotografii":photos.join(" | "),
-        "Detalii suplimentare":extra
+        "Tip filtru":val(i,"Tip filtru","tipFiltru"),
+        "Urmatoarea interventie":val(i,"Urmatoarea interventie","urmatoareaInterventie"),
+        "Urmatorul schimb filtru":val(i,"Urmator schimb","Urmator schimb filtru","Urmatoarea schimbare"),
+        "De facturat":(String(val(i,"De facturat","deFacturat","Solicitare client")).toUpperCase()==="DA"||i.deFacturat===true)?"DA":"NU"
       };
     }):[];
     const wsInterventions=interventionRows.length
       ?XLSX.utils.json_to_sheet(interventionRows)
       :XLSX.utils.json_to_sheet([{"Informatii":historyReady?"Nu exista interventii inregistrate.":"Istoricul interventiilor nu a putut fi incarcat. Exportati din nou dupa verificarea conexiunii."}]);
     ofreshStyleWorksheetHeader(wsInterventions);
-    wsInterventions["!cols"]=[{wch:20},{wch:20},{wch:30},{wch:36},{wch:28},{wch:18},{wch:22},{wch:26},{wch:55},{wch:45},{wch:60}];
+    wsInterventions["!cols"]=[{wch:22},{wch:30},{wch:18},{wch:30},{wch:22},{wch:22},{wch:24},{wch:48},{wch:20},{wch:22},{wch:22},{wch:14}];
 
     // In acelasi fisier includem si interventiile espressoarelor.
     let espressoRows=[];
     try{
       if(await ensureCommercialEspressoHistory()) espressoRows=commercialEspressoHistory.slice();
     }catch(e){console.warn("Istoricul espressoarelor nu a putut fi incarcat pentru export:",e);}
-    const espressoExportRows=espressoRows.map(r=>{
-      const photos=commercialEspressoPhotoLinks(r);
-      const out={...r};
-      delete out.Fotografii;delete out.fotografii;delete out.Fotografie;delete out.Poze;
-      out["Numar fotografii"]=photos.length;
-      photos.forEach((photo,index)=>{out["Fotografie "+(index+1)]=filerNormalizeAccessValue(photo.categorie).includes("aviz")?"Deschide aviz":"Deschide poza";});
+    const espressoPhotoRows=espressoRows.map(r=>({row:r,photos:commercialEspressoPhotoLinks(r)}));
+    const maxEspressoPhotos=Math.max(0,...espressoPhotoRows.map(x=>x.photos.length));
+    const espressoExportRows=espressoPhotoRows.map(({row,photos})=>{
+      const out={
+        "Data":row.Data||"",
+        "Client":row.Client||"",
+        "Adresa":row.Adresa||"",
+        "Oras":row.Oras||row.Zona||"",
+        "Espressor":[row["Tip aparat"],row["Serie Aparat"],row["Cod OFRESH"]].filter(Boolean).join(" · "),
+        "Filler":row.Filer||"",
+        "Operatiuni":row["Operatiuni efectuate"]||""
+      };
+      for(let index=0;index<maxEspressoPhotos;index++)out["Fotografie "+(index+1)]=photos[index]?(filerNormalizeAccessValue(photos[index].categorie).includes("aviz")?"Deschide aviz":"Deschide poza"):"";
       return out;
     });
     const wsEspresso=XLSX.utils.json_to_sheet(espressoExportRows.length?espressoExportRows:[{"Informatii":"Nu exista interventii pentru espressoare."}]);
     ofreshStyleWorksheetHeader(wsEspresso);
+    wsEspresso["!cols"]=[{wch:22},{wch:30},{wch:36},{wch:22},{wch:42},{wch:22},{wch:55},...Array.from({length:maxEspressoPhotos},()=>({wch:20}))];
+    espressoPhotoRows.forEach((item,rowIndex)=>item.photos.forEach((photo,photoIndex)=>{
+      const cell=wsEspresso[XLSX.utils.encode_cell({r:rowIndex+1,c:7+photoIndex})];
+      if(cell)cell.l={Target:photo.url,Tooltip:filerNormalizeAccessValue(photo.categorie).includes("aviz")?"Deschide avizul":"Deschide fotografia"};
+    }));
 
     // Fostul export separat "De facturat" devine o foaie in acelasi registru.
     const isYes=value=>value===true||String(value??"").trim().toLocaleUpperCase("ro-RO")==="DA";
