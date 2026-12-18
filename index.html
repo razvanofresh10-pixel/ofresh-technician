@@ -780,7 +780,7 @@ const icons={
 const interventionTypes=["Igienizare","Schimbare filtru","Inlocuire piese","Verificare aparat / testare","Mentenanta 6 luni","Mentenanta 1 an","Interventie la cerere client","Alta interventie"];
 const filterTypes=["Brita","Oasis","BWT","FLUUX VH IEN 6000","Alt tip de filtru"];
 const operations=["Igienizare aparat","Curatare rezervor","Curatare tava / zona dozare","Schimbare filtru","Verificare etanseitate","Verificare alimentare apa","Verificare functionare aparat","Testare apa / dozare","Inlocuire piesa","Reglaj / calibrare","Resetare / verificare sistem","Alta operatiune"];
-let db={Locatii:[],Clienti:[],Aparate:[],Interventii:[],Filtre:[],Stoc:[],Tehnicieni:[],Utilizatori:[]};let current="dashboard",searchTerm="";
+let db={Locatii:[],Clienti:[],Aparate:[],Interventii:[],Filtre:[],Stoc:[],Tehnicieni:[],Utilizatori:[]};let current="dashboard",searchTerm="";let userAdminTab="users";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[c]))}
 function uid(p){return p+"-"+Date.now()+"-"+Math.random().toString(36).slice(2,7).toUpperCase()}
 function setSearch(v){searchTerm=v||"";render()}
@@ -1038,7 +1038,7 @@ function adminSheetsForModule(page){
     stoc:["Stoc"],
     tehnicieni:["Tehnicieni"],
     rapoarte:["Locatii","Aparate","Interventii","Interventii Espressoare","Utilizatori","Filtre","Stoc"],
-    utilizatori:["Utilizatori"],
+    utilizatori:["Utilizatori","Tehnicieni"],
     espressoAlerts:[],
     comercial:["Aparate","Filtre","Locatii","Clienti"]
   };
@@ -1209,7 +1209,7 @@ async function load(background=false){
     }
   }
 }
-function nav(){document.getElementById("nav").innerHTML=Object.entries(pages).filter(([k])=>k!=="setari").map(([k,v])=>`<button class="${k===current?"active":""}" onclick="go('${k}')"><span class="navIcon">${icons[k]}</span><span>${v}</span></button>`).join("");}
+function nav(){document.getElementById("nav").innerHTML=Object.entries(pages).filter(([k])=>k!=="setari"&&k!=="tehnicieni").map(([k,v])=>`<button class="${k===current?"active":""}" onclick="go('${k}')"><span class="navIcon">${icons[k]}</span><span>${v}</span></button>`).join("");}
 async function go(p){
   const navigationStarted=performance.now();
   if(p==="tehnicieni"){userAdminTab="technicians";p="utilizatori";}else if(p!=="utilizatori"){userAdminTab="users";}
@@ -1222,7 +1222,7 @@ async function go(p){
   }
   const token=++ofreshNavigationToken;
   // Reincarca lista tehnicienilor din Supabase la fiecare intrare. Asteapta orice incarcare veche in curs inainte de invalidare, altfel raspunsul vechi poate marca foaia drept incarcata si poate lasa lista goala/stale.
-  if(adminSession && p==="tehnicieni"){
+  if(adminSession && (p==="tehnicieni"||p==="utilizatori")){
     const pendingTechnicians=ofreshSheetLoadPromises.get("Tehnicieni");
     if(pendingTechnicians) await pendingTechnicians.catch(()=>{});
     ofreshLoadedSheets.delete("Tehnicieni");
@@ -1325,11 +1325,13 @@ function technicianId(x){return x.id||x["ID Tehnician"]||""}
 function technicianName(x){return x.nume||x["Nume tehnician"]||x.Nume||""}
 function technicianPhone(x){return x.telefon||x.Telefon||""}
 function technicianPin(x){return String(x.pin||x.PIN||"")}
+function userAdminTabs(active){return '<div class="userAdminTabs" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px"><button type="button" class="'+(active==="users"?"primaryButton":"secondaryButton")+'" onclick="setUserAdminTab(\'users\')">Utilizatori</button><button type="button" class="'+(active==="technicians"?"primaryButton":"secondaryButton")+'" onclick="setUserAdminTab(\'technicians\')">Tehnicieni</button></div>';}
+function setUserAdminTab(tab){userAdminTab=tab==="technicians"?"technicians":"users";render();}
 function techniciansPage(){
   // Afisare alfabetica dupa nume, fara sa modificam ordinea sau datele salvate in baza.
   const arr=[...getTechnicians()].sort((a,b)=>technicianName(a).localeCompare(technicianName(b),"ro",{sensitivity:"base"}));
   document.getElementById("app").innerHTML=
-    `<div class="page">${pageHero("ECHIPA SERVICE","Tehnicieni","Adauga si gestioneaza tehnicienii care efectueaza interventiile.",
+    `<div class="page">${userAdminTabs("technicians")}${pageHero("ECHIPA SERVICE","Tehnicieni","Adauga si gestioneaza tehnicienii care efectueaza interventiile.",
       `<button class="primaryButton" onclick="openTechnician()">+ Adauga tehnician</button>`)}
       <section class="panel">
         <div class="toolbar"><strong>${arr.length} tehnicieni</strong><span class="notice">Tehnicienii activi se pot autentifica de pe telefon cu numarul si PIN-ul lor.</span></div>
@@ -1728,7 +1730,6 @@ function adminModulesPage(){
     ["interventii","🔧","Interventii","Interventii si istoric"],
     ["filtre","💧","Filtre","Schimburi si scadente"],
     ["stoc","📦","Stoc","Stoc si consum"],
-    ["tehnicieni","🧰","Tehnicieni","Utilizatori tehnici"],
     ["rapoarte","📊","Rapoarte","Rapoarte si exporturi"],
     ["utilizatori","👤","Utilizatori","Utilizatori si drepturi"],
     ["comercial","💼","Comercial","Aparate si schimb filtre"]
@@ -1788,7 +1789,7 @@ function render(){
   if(commercialSession){commercialPage();return}
   if(adminSession&&current==="dashboard"){nav();dashboard();addOfreshResourceIndicator();showOfreshWelcome(adminSession);return}
   nav();
-  const pageFn={dashboard:dashboard,clienti:clientsPage,aparate:machinesPage,interventii:interventionsPage,interventiiEspresso:espressoInterventionsPage,filtre:filtersPage,stoc:stockPage,tehnicieni:techniciansPage,rapoarte:reportsPage,utilizatori:usersPage,espressoAlerts:espressoAlertsPage,comercial:openCommercialFromAdmin,setari:settingsPage}[current]||dashboard;
+  const pageFn={dashboard:dashboard,clienti:clientsPage,aparate:machinesPage,interventii:interventionsPage,interventiiEspresso:espressoInterventionsPage,filtre:filtersPage,stoc:stockPage,tehnicieni:techniciansPage,rapoarte:reportsPage,utilizatori:(userAdminTab==="technicians"?techniciansPage:usersPage),espressoAlerts:espressoAlertsPage,comercial:openCommercialFromAdmin,setari:settingsPage}[current]||dashboard;
   pageFn();
   if(adminSession)showOfreshWelcome(adminSession);
   if(adminSession) console.info('[OFRESH PERF]',{phase:'module-render',module:current,renderMs:Math.round(performance.now()-ofreshRenderStarted)});
@@ -2932,7 +2933,7 @@ function userHasSupabaseAccess(x){
 function usersPage(){
  const arr=(Array.isArray(db.Utilizatori)?db.Utilizatori:[]).slice().sort((a,b)=>userName(a).localeCompare(userName(b),"ro",{sensitivity:"base"}));
  const isRazvan=String(adminSession?.Email||adminSession?.email||"").trim().toLowerCase()==="razvan.moise@ofresh.ro";
- document.getElementById("app").innerHTML=pageHero("ADMINISTRARE ACCES","Utilizatori","",`<button class="primaryButton" onclick="openUser()">+ Adauga utilizator</button>`)+`<section class="panel"><div class="userSearchPanel"><input id="userSearchInput" class="userSearchInput" type="search" placeholder="Cauta dupa nume, email, telefon sau rol..." oninput="filterUsersTable(this.value)"></div>${arr.length?`<div class="tableWrap userTableWrap"><table class="table userTable"><thead><tr><th>Nume</th><th>Telefon</th><th>Email</th><th>Rol</th><th>Status</th><th>Zone autorizate</th><th>Drepturi</th><th>Actiuni</th></tr></thead><tbody>${arr.map(x=>{
+ document.getElementById("app").innerHTML=userAdminTabs("users")+pageHero("ADMINISTRARE ACCES","Utilizatori","",`<button class="primaryButton" onclick="openUser()">+ Adauga utilizator</button>`)+`<section class="panel"><div class="userSearchPanel"><input id="userSearchInput" class="userSearchInput" type="search" placeholder="Cauta dupa nume, email, telefon sau rol..." oninput="filterUsersTable(this.value)"></div>${arr.length?`<div class="tableWrap userTableWrap"><table class="table userTable"><thead><tr><th>Nume</th><th>Telefon</th><th>Email</th><th>Rol</th><th>Status</th><th>Zone autorizate</th><th>Drepturi</th><th>Actiuni</th></tr></thead><tbody>${arr.map(x=>{
   const id=userId(x),role=String(x.Rol||x.rol||"").toLowerCase(),email=String(x.Email||x.email||"");
   const active=String(userStatus(x)).toLowerCase()==="activ";
   const actions=[
