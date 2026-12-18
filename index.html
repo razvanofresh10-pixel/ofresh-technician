@@ -4606,7 +4606,10 @@ async function filerOpenAfterCamera(){
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px"><button id="filerCaptureAfterPhotoBtn" type="button" class="primaryButton" disabled onclick="filerCaptureAfterPhoto()" style="min-width:190px;min-height:50px">📸 Fa fotografia</button></div>
     <div style="font-size:12px;color:#64748b;text-align:center;margin-top:8px">Fotografiile se fac direct aici. Nu se deschide galeria sau selectorul telefonului. Maximum 4.</div>
   </section>`;
-  document.body.appendChild(overlay);
+  // The service form is a native modal dialog (top layer). Keep the camera overlay inside it,
+  // otherwise browsers may paint the overlay behind the dialog and the camera appears not to open.
+  const serviceDialog=document.getElementById("filerServiceDialog");
+  (serviceDialog||document.body).appendChild(overlay);
   let stream=null, lastError=null;
   const constraints=[
     {audio:false,video:{facingMode:{exact:'environment'},width:{ideal:1600},height:{ideal:1200}}},
