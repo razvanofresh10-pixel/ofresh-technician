@@ -727,7 +727,8 @@ async function ofreshRefreshSupabaseSession(){
   ofreshSupabaseSession=data;try{localStorage.setItem("ofresh_supabase_session",JSON.stringify(data));}catch{}return true;
 }
 async function ofreshSupabaseApi(action,payload={},role,retried=false){
-  const token=ofreshSupabaseSession?.access_token||ofreshMobileSessionToken;
+  // Filer/technician must always use the mobile-session token, never a stale admin/commercial Auth token left in localStorage.
+  const token=(role==="filer"||role==="tehnician")?ofreshMobileSessionToken:(ofreshSupabaseSession?.access_token||ofreshMobileSessionToken);
   if(!token)throw new Error("Sesiunea Supabase lipseste. Autentifica-te din nou.");
   const targetFunction=action==="setUserStatus"?"ofresh-online-api":OFRESH_API_FUNCTION;
   const controller=action==="filerSaveVisit"?new AbortController():null;
