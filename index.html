@@ -2560,6 +2560,15 @@ async function exportCommercialWorkbook(){
 
     // Exportam istoricul purificatoarelor cu aceleasi informatii afisate in pagina dedicata.
     const interventionRows=historyReady?(commercialDb.Interventii||[]).map(i=>{
+      const val=(row,...keys)=>{
+        for(const key of keys){
+          if(row&&row[key]!==undefined&&row[key]!==null&&String(row[key]).trim()!=="")
+            return Array.isArray(row[key])?row[key].join(", "):String(row[key]);
+        }
+        const wanted=keys.map(k=>String(k).trim().toLowerCase());
+        const found=Object.keys(row||{}).find(k=>wanted.includes(String(k).trim().toLowerCase()));
+        return found&&row[found]!==undefined&&row[found]!==null?String(row[found]):"";
+      };
       const machine=commercialMachineForIntervention(i)||{};
       const loc=commercialFindLocationForMachine(machine)||{};
       const photos=commercialPhotoLinks(i);
@@ -2662,6 +2671,7 @@ function commercialPage(){
           <button data-commercial-action="interventii" class="${commercialActiveButton==='interventii'?'primary':''}" aria-current="${commercialActiveButton==='interventii'?'page':'false'}" onclick="setCommercialActiveButton('interventii');openCommercialHistory()">Istoric interventii purificatoare</button>
           <button data-commercial-action="espresso" class="${commercialActiveButton==='espresso'?'primary':''}" aria-current="${commercialActiveButton==='espresso'?'page':'false'}" onclick="setCommercialActiveButton('espresso');openCommercialEspressoHistory()">Service Espressoare</button>
           <button data-commercial-action="export" class="${commercialActiveButton==='export'?'primary':''}" aria-current="${commercialActiveButton==='export'?'page':'false'}" onclick="setCommercialActiveButton('export');exportCommercialWorkbook()">Export</button>
+          <button type="button" onclick="setCommercialActiveButton('invoice');exportCommercialInvoice()">Export De facturat</button>
           <button onclick="adminSession ? adminBackToModules() : logoutCommercial()">← Inapoi</button>
         </div>
       </div>
