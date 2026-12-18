@@ -1212,6 +1212,7 @@ async function load(background=false){
 function nav(){document.getElementById("nav").innerHTML=Object.entries(pages).filter(([k])=>k!=="setari").map(([k,v])=>`<button class="${k===current?"active":""}" onclick="go('${k}')"><span class="navIcon">${icons[k]}</span><span>${v}</span></button>`).join("");}
 async function go(p){
   const navigationStarted=performance.now();
+  if(p==="tehnicieni"){userAdminTab="technicians";p="utilizatori";}else if(p!=="utilizatori"){userAdminTab="users";}
   current=p;
   if(p==="dashboard"){
     scheduleAdminDashboardRefresh(180);
