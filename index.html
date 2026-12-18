@@ -4328,7 +4328,7 @@ function filerRenderMachine(){
 function filerEditMachine(row){
   const found=filerFindMachine(row);if(!found)return;
   const m=found.machine;
-  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${inputField('Denumire aparat','filerName',m['Tip aparat']||'')}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Poti corecta denumirea, codul OFRESH sau seria. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine(${Number(row)})`);
+  modal('Corecteaza datele espressorului',`<div class="grid"><label class="field wide"><span>Client</span><input value="${esc(found.location.Client||'')}" disabled></label>${selectField('Denumire aparat','filerName',m['Tip aparat']||'',["Nivona","Nivona 758","Nivona 759","Nivona 795","Nivona 820","Nivona 960","WMF","WMF 1100","WMF 1500","WMF Presto","Schaerer","Franke A300","Franke A600","Franke FM 850","Nio Dejong","Saeco Magic M1","Saeco Magic M2","Saeco Magic M2+","Saeco Royal","Genius X680","Genius E30"])}${inputField('Cod OFRESH','filerCode',m['Cod OFRESH']||'')}${inputField('Serie aparat','filerSerial',m['Serie Aparat']||'')}</div><div class="notice" style="margin-top:12px">Poti corecta denumirea, codul OFRESH sau seria. Codurile si seriile duplicat sunt respinse.</div>`,`Salveaza datele`,`filerSaveMachine(${Number(row)})`);
 }
 async function filerSaveMachine(row){
   const name=v('filerName').trim(),code=v('filerCode').trim(),serial=v('filerSerial').trim();
