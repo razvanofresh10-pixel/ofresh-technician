@@ -2505,31 +2505,58 @@ function commercialExportFilterRows(){
 }
 async function exportCommercialWorkbook(){
   try{
+    if(!await ensureCommercialHistory()) return;
     await excelReady();
-    // Export Comercial simplificat: doar coloanele aprobate, fara campuri tehnice interne.
-    const rows=commercialActiveMachineRows().map(m=>({
-      "Client": commercialMachineClient(m)||machineClient(m)||"",
-      "Cod OFRESH": m["Cod OFRESH"]||m.codOfresh||"",
-      "Tip aparat": machineType(m)||"",
-      "Serie aparat": m["Serie Aparat"]||m.Serie||m.serie||"",
-      "Judet": commercialCountyForMachine(m)||"",
-      "Adresa": m.Adresa||m.adresa||"",
-      "Zona": m.Zona||m.zona||"",
-      "Status aparat": m.Status||m.status||"Activ"
+
+    // 1. Aparate: exportul cerut, cu exact 8 coloane utile.
+    const machineRows=commercialActiveMachineRows().map(m=>({
+      "Client":commercialMachineClient(m)||machineClient(m)||"",
+      "Cod OFRESH":m["Cod OFRESH"]||m.codOfresh||"",
+      "Tip aparat":machineType(m)||"",
+      "Serie aparat":m["Serie Aparat"]||m.Serie||m.serie||"",
+      "Judet":commercialCountyForMachine(m)||"",
+      "Adresa":m.Adresa||m.adresa||"",
+      "Zona":m.Zona||m.zona||"",
+      "Status aparat":m.Status||m.status||"Activ"
     }));
-    const headers=["Client","Cod OFRESH","Tip aparat","Serie aparat","Judet","Adresa","Zona","Status aparat"];
-    const data=rows.length?rows:[{"Informatii":"Nu exista aparate active."}];
-    const ws=XLSX.utils.json_to_sheet(data,{header:rows.length?headers:["Informatii"]});
-    ofreshStyleWorksheetHeader(ws);
-    ws["!cols"]=rows.length?[{wch:28},{wch:18},{wch:20},{wch:22},{wch:16},{wch:34},{wch:20},{wch:16}]:[{wch:38}];
+    const machineHeaders=["Client","Cod OFRESH","Tip aparat","Serie aparat","Judet","Adresa","Zona","Status aparat"];
+    const wsMachines=XLSX.utils.json_to_sheet(machineRows.length?machineRows:[{"Informatii":"Nu exista aparate active."}],{header:machineRows.length?machineHeaders:["Informatii"]});
+    ofreshStyleWorksheetHeader(wsMachines);
+    wsMachines["!cols"]=machineRows.length?[{wch:28},{wch:18},{wch:20},{wch:22},{wch:16},{wch:34},{wch:20},{wch:16}]:[{wch:38}];
+
+    // 2. Filtre: pastram raportul, dar expunem doar campurile operationale.
+    const filterRows=commercialExportFilterRows().map(x=>({
+      "Client":x.Client||"",
+      "Cod OFRESH":x["Cod OFRESH"]||"",
+      "Serie aparat":x["Serie Aparat"]||"",
+      "Judet":x.Judet||"",
+      "Adresa":x.Adresa||"",
+      "Zona":x.Zona||"",
+      "Model aparat":machineType(x.machine)||"",
+      "Tip filtru":x.f["Tip filtru"]||x.f.tipFiltru||"",
+      "Data montare":x.f["Data montare"]||x.f["Data montarii"]||x.f.dataMontare||"",
+      "Data schimbarii":x.f["Data schimbarii"]||x.f["Data schimbării"]||x.f.dataSchimbarii||"",
+      "Urmatoarea schimbare":x.f["Urmatoarea schimbare"]||x.f["Data urmatoarei schimbari"]||x.f["Data următoarei schimbări"]||x.f.scadenta||"",
+      "Status":x.f.Status||x.f.status||"",
+      "Observatii":x.f.Observatii||x.f["Observații"]||x.f.observatii||""
+    }));
+    const wsFilters=XLSX.utils.json_to_sheet(filterRows.length?filterRows:[{"Informatii":"Nu exista inregistrari de filtre."}]);
+    ofreshStyleWorksheetHeader(wsFilters);
+    wsFilters["!cols"]=[{wch:28},{wch:18},{wch:22},{wch:16},{wch:34},{wch:20},{wch:22},{wch:22},{wch:18},{wch:18},{wch:22},{wch:14},{wch:30}];
+
+    // 3. Interventii: pastram raportul operational si linkurile catre fotografii.
+    const interventionRows=(commercialDb.Interventii||[]).map(row=>({...row}));
+    const wsInterventions=ofreshInterventionWorksheet(interventionRows);
+    ofreshStyleWorksheetHeader(wsInterventions);
+
     const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,ws,"Aparate Comerciale");
+    XLSX.utils.book_append_sheet(wb,wsMachines,"Aparate");
+    XLSX.utils.book_append_sheet(wb,wsFilters,"Schimbari filtre");
+    XLSX.utils.book_append_sheet(wb,wsInterventions,"Interventii");
     XLSX.writeFile(wb,"OFRESH_Export_Comercial.xlsx");
-    msg("Export Comercial simplificat generat: "+rows.length+" aparate, 8 coloane utile.");
+    msg("Export Comercial generat: "+machineRows.length+" aparate (8 coloane), "+filterRows.length+" inregistrari filtre si "+interventionRows.length+" interventii.");
   }catch(e){msg(e?.message||"Nu am putut genera exportul Comercial.",false)}
 }
-// Pastreaza compatibilitatea cu eventuale apeluri vechi; toate exporta acelasi fisier complet.
-
 async function exportCommercialInvoice(){
   try{
     if(!await ensureCommercialHistory()) return;
