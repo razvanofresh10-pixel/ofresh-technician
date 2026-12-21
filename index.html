@@ -2756,6 +2756,21 @@ function commercialPage(){
     ${commercialDataLoading?'<section class="panel"><div class="emptyState">Se incarca datele portofoliului Comercial. Poti ramane in aceasta pagina; datele vor aparea automat.</div></section>':(commercialTab==='aparate'?commercialMachines():commercialTab==='filtre'?commercialFilters():commercialTab==='espresso'?commercialEspressoInterventions():commercialInterventions())}`;
 }
 
+async function openMaintenancePVFromHistory(interventionId){
+  const id=String(interventionId||"").trim();
+  if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
+  try{
+    msg("Se verifica procesul verbal...",true);
+    const result=await api({action:"getPV",interventionId:id});
+    if(!result||result.success!==true)throw new Error(result?.error||"Nu am putut verifica procesul verbal.");
+    const pv=result.pv;
+    if(!pv){msg("Pentru aceasta interventie nu exista inca un proces verbal salvat.",false);return;}
+    const link=String(pv.signed_url||"");
+    const body='<div class="notice">Proces verbal '+pvEscape(pv.numar_pv||"")+'<br>Client: '+pvEscape(pv.client_nume||"")+'<br>Reprezentant: '+pvEscape(pv.reprezentant_nume||"")+'<br>Data semnarii: '+pvEscape(pv.signed_at||"")+'</div>'+(link?'<p style="margin-top:14px"><a class="primaryButton" href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide PDF-ul semnat</a></p>':'<p>PDF-ul nu are momentan un link disponibil.</p>');
+    modal("Proces verbal de mentenanta",body,"Inchide","closeModal()");
+  }catch(e){console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
+}
+
 function interventionsPage(){
  const interventionsLoaded=typeof ofreshLoadedSheets!=="undefined" && ofreshLoadedSheets.has("Interventii");
  const rows=(Array.isArray(db.Interventii)?db.Interventii:[]).filter(matches);
@@ -2815,14 +2830,16 @@ function interventionsPage(){
  ofreshInterventionPage=Math.min(ofreshInterventionPage,historyPages-1);
  const visibleHistory=sorted.slice(ofreshInterventionPage*OFRESH_PAGE_SIZE,(ofreshInterventionPage+1)*OFRESH_PAGE_SIZE);
  document.getElementById("app").innerHTML=pageHero("SERVICE","Interventii Purificatoare","Istoricul lucrarilor si interventiilor tehnice",`<button class="primaryButton" onclick="openIntervention()">+ Inregistreaza interventie</button>`)+
- `<section class="panel"><div class="panelHeader"><div><h3>Istoric interventii purificatoare</h3><p>${sorted.length} interventii</p></div><button class="secondaryButton" onclick="exportInvoice()">Export De facturat</button></div>${sorted.length?`<div class="tableWrap"><table class="table ofreshInterventionsTable"><thead><tr><th>Data</th><th>Aparat</th><th>Client</th><th>Tehnician</th><th>Tip interventie</th><th>Operatiuni</th><th>Filtru</th><th>Urmatoarea interventie</th><th>Facturare</th><th>Fotografii</th></tr></thead><tbody>${visibleHistory.map(i=>{
+ `<section class="panel"><div class="panelHeader"><div><h3>Istoric interventii purificatoare</h3><p>${sorted.length} interventii</p></div><button class="secondaryButton" onclick="exportInvoice()">Export De facturat</button></div>${sorted.length?`<div class="tableWrap"><table class="table ofreshInterventionsTable"><thead><tr><th>Data</th><th>Aparat</th><th>Client</th><th>Tehnician</th><th>Tip interventie</th><th>Operatiuni</th><th>Filtru</th><th>Urmatoarea interventie</th><th>Facturare</th><th>Fotografii</th><th>Proces verbal</th></tr></thead><tbody>${visibleHistory.map(i=>{
    const m=machineFor(i), bill=i.deFacturat===true||i.solicitareClient===true||String(i["De facturat"]||"").toUpperCase()==="DA";
    const sf=i.tipFiltru||i["Tip filtru"]||"", next=i.urmatorSchimbFiltru||i["Urmator schimb"]||"";
    const id=norm(i["ID Interventie"]||i["ID interventie"]||i.ID||i.id);
    const linked=[...(photoMap.get(id)||[]),...inlinePhotos(i)].filter((x,n,a)=>a.findIndex(y=>y.url===x.url)===n);
    const apparatus=norm(i.aparat||i.Aparat||i["ID Aparat"]||i["Cod OFRESH"]||i["Serie Aparat"]|| (m?(m["Cod OFRESH"]||m["Producator"]+" "+m["Model"]+" - "+(m["Serie Aparat"]||"")):""));
    const operations=Array.isArray(i.operatiuni)?i.operatiuni.join(", "):i.operatiuni||i["Operatiuni efectuate"]||"";
-   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td></tr>`;
+   const waterVisit=/apa|water|purificator|dispenser/i.test(String(i["Categorie aparat"]||i.categorie_aparat||""))||(!i["Categorie aparat"]&&!i.categorie_aparat&&detectInterventionCategory(m)==="Aparat de apa");
+   const pvIdAttr=JSON.stringify(id);
+   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Vezi PV</button>`:"-"}</td></tr>`;
  }).join("")}</tbody></table></div>${ofreshPager("changeInterventionPage",ofreshInterventionPage,sorted.length)}`:(!interventionsLoaded?'<div class="emptyState">Se incarca istoricul interventiilor...</div>':'<div class="emptyState">Nu exista interventii inregistrate.</div>')}</section>`;
 }
 function filtersPage(){
