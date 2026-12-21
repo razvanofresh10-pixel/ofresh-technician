@@ -4896,8 +4896,8 @@ function filerStartVisit(row){
   ${inputField('Observatii','filerObs','','text',true)}</div>`;
   const previousDialog=document.getElementById('filerServiceDialog');if(previousDialog)previousDialog.remove();
   const serviceDialog=document.createElement('dialog');serviceDialog.id='filerServiceDialog';
-  serviceDialog.style.cssText='position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:14px;width:min(760px,calc(100vw - 16px));max-width:760px;max-height:calc(100dvh - 16px);overflow:auto;background:#fff;color:#20312e;z-index:2147483647;box-shadow:0 20px 70px rgba(0,0,0,.35)';
-  serviceDialog.innerHTML=`<div class="modal" style="width:100%;max-width:none;max-height:none;overflow:visible"><div class="modalHeader"><div><h2>Interventie service espressor</h2></div><button class="closeButton" type="button" id="filerServiceClose">×</button></div><div class="modalBody">${serviceBody}</div><div class="modalFooter"><button class="secondaryButton" type="button" id="filerServiceCancel">Anuleaza</button><button class="primaryButton" type="button" id="modalSaveBtn">Salveaza interventia</button></div></div>`;
+  serviceDialog.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;overflow:hidden;background:#fff;color:#20312e;z-index:2147483647;box-shadow:none;';serviceDialog.style.setProperty('display','flex');serviceDialog.style.setProperty('align-items','stretch');serviceDialog.style.setProperty('justify-content','stretch');serviceDialog.style.setProperty('flex-direction','column');
+  serviceDialog.innerHTML=`<div class="modal" style="display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;overflow:hidden;background:#fff"><div class="modalHeader" style="flex:0 0 auto"><div><h2>Interventie service espressor</h2></div><button class="closeButton" type="button" id="filerServiceClose">×</button></div><div class="modalBody" style="flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch">${serviceBody}</div><div class="modalFooter" style="display:flex;flex:0 0 auto;flex-wrap:nowrap;gap:8px;visibility:visible;opacity:1;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dce5e2"><button class="secondaryButton" type="button" id="filerServiceCancel" style="display:inline-flex;flex:1 1 50%;min-width:0;min-height:52px;align-items:center;justify-content:center">Anuleaza</button><button class="primaryButton" type="button" id="modalSaveBtn" style="display:inline-flex;flex:1 1 50%;min-width:0;min-height:52px;align-items:center;justify-content:center;visibility:visible;opacity:1;background:#20977f;color:#fff;border:0;font-weight:800">Salveaza interventia</button></div></div>`;
   document.body.appendChild(serviceDialog);
   const closeServiceDialog=()=>{try{serviceDialog.close();}catch{}serviceDialog.remove();};
   serviceDialog.querySelector('#filerServiceClose').addEventListener('click',closeServiceDialog);
@@ -4906,18 +4906,12 @@ function filerStartVisit(row){
   serviceDialog.addEventListener('click',event=>{if(event.target===serviceDialog)closeServiceDialog();});
   if(typeof serviceDialog.showModal==='function')serviceDialog.showModal();else{serviceDialog.setAttribute('open','');serviceDialog.style.position='fixed';serviceDialog.style.inset='8px';}
   window.__filerCloseServiceDialog=closeServiceDialog;
+  // Hide the legacy modal layer: the native service dialog is the only active surface.
   const serviceModalRoot=document.getElementById('modalRoot');
   if(serviceModalRoot){
-    serviceModalRoot.style.setProperty('display','block','important');
-    serviceModalRoot.style.setProperty('visibility','visible','important');
-    serviceModalRoot.style.setProperty('pointer-events','auto','important');
-    const serviceBackdrop=serviceModalRoot.querySelector('.modalBackdrop');
-    if(serviceBackdrop){
-      serviceBackdrop.style.setProperty('display','flex','important');
-      serviceBackdrop.style.setProperty('visibility','visible','important');
-      serviceBackdrop.style.setProperty('pointer-events','auto','important');
-      serviceBackdrop.style.setProperty('z-index','2147483647','important');
-    }
+    serviceModalRoot.style.setProperty('display','none','important');
+    serviceModalRoot.style.setProperty('visibility','hidden','important');
+    serviceModalRoot.style.setProperty('pointer-events','none','important');
   }
   window.__filerAvizPhoto=null;window.__filerAfterPhotos=[];
   const aviz=document.getElementById('filerAvizInput');
@@ -5098,7 +5092,7 @@ async function filerSaveVisit(row){
   const photos=[];if(window.__filerAvizPhoto)photos.push({file:window.__filerAvizPhoto,category:'Aviz marfa'});
   (window.__filerAfterPhotos||[]).slice(0,4).forEach(file=>photos.push({file,category:'Aparat dupa curatare'}));
   if(photos.length>5)return msg('Sunt permise maximum 5 fotografii.',false);
-  const btn=document.getElementById('modalSaveBtn');if(btn){btn.disabled=true;btn.textContent='Se salveaza...';}
+  const btn=document.querySelector('#filerServiceDialog #modalSaveBtn');if(btn){btn.disabled=true;btn.textContent='Se salveaza...';}
   msg('Se salveaza interventia si fotografiile...',true);
   try{
     const found=filerFindMachine(row),machine=found?.machine||window.__filerDirectMachine?.machine||null;
@@ -5124,7 +5118,7 @@ async function filerSaveVisit(row){
     console.error('[OFRESH FILER SAVE]',e);
     msg(e?.message||'Nu am putut salva interventia si fotografiile.',false);
   }finally{
-    const currentBtn=document.getElementById('modalSaveBtn');
+    const currentBtn=document.querySelector('#filerServiceDialog #modalSaveBtn');
     if(currentBtn){currentBtn.disabled=false;currentBtn.textContent='Salveaza interventia';}
   }
 }
