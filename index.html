@@ -3668,6 +3668,21 @@ function openIntervention(existing={}){
   const interventionDialog=interventionModalRoot?.querySelector(".modal");
   interventionBackdrop?.classList.add("ofreshInterventionModal");
   interventionDialog?.classList.add("ofreshInterventionDialog");
+  // The modal root itself must cover the entire viewport. Older global CSS set
+  // pointer-events:none on #modalRoot and constrained .modal to a centered card.
+  if(interventionModalRoot){
+    interventionModalRoot.style.setProperty("position","fixed","important");
+    interventionModalRoot.style.setProperty("inset","0","important");
+    interventionModalRoot.style.setProperty("width","100vw","important");
+    interventionModalRoot.style.setProperty("height","100vh","important");
+    interventionModalRoot.style.setProperty("height","100dvh","important");
+    interventionModalRoot.style.setProperty("max-width","100vw","important");
+    interventionModalRoot.style.setProperty("z-index","2147483647","important");
+    interventionModalRoot.style.setProperty("display","block","important");
+    interventionModalRoot.style.setProperty("pointer-events","auto","important");
+    interventionModalRoot.style.setProperty("background","rgba(12,20,18,.78)","important");
+    interventionModalRoot.style.setProperty("overflow","hidden","important");
+  }
   const interventionFooter=interventionDialog?.querySelector(".modalFooter");
   let interventionSaveButton=interventionFooter?.querySelector("#modalSaveBtn");
   if(interventionFooter&&!interventionSaveButton){
@@ -3696,7 +3711,7 @@ function openIntervention(existing={}){
     interventionBackdrop.style.setProperty("z-index","2147483000","important");
   }
   if(interventionDialog){
-    interventionDialog.style.setProperty("position","fixed","important");
+    interventionDialog.style.setProperty("position","absolute","important");
     interventionDialog.style.setProperty("inset","0","important");
     interventionDialog.style.setProperty("width","100vw","important");
     interventionDialog.style.setProperty("max-width","none","important");
@@ -3710,6 +3725,9 @@ function openIntervention(existing={}){
     interventionDialog.style.setProperty("flex-direction","column","important");
     interventionDialog.style.setProperty("overflow","hidden","important");
     interventionDialog.style.setProperty("background","#fff","important");
+    interventionDialog.style.setProperty("inset","0","important");
+    interventionDialog.style.setProperty("transform","none","important");
+    interventionDialog.style.setProperty("border-radius","0","important");
   }
   const interventionBody=interventionDialog?.querySelector(".modalBody");
   if(interventionBody){
