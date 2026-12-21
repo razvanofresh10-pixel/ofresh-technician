@@ -5509,6 +5509,9 @@ async function loginAdministrator(){
     db={Locatii:[],Clienti:[],Aparate:[],Interventii:[],Filtre:[],Stoc:[],Tehnicieni:[],Utilizatori:[]};
     ofreshLoadedSheets.clear();
     closeModal();enterAdminCleanMode();current="dashboard";render();
+    // Porneste explicit incarcarea datelor imediat dupa autentificarea administratorului.
+    if(ofreshDashboardLoadPromise)ofreshDashboardLoadPromise=null;
+    ofreshDashboardLoadPromise=loadAdminDashboard(false).finally(()=>{ofreshDashboardLoadPromise=null;});
     console.info("[OFRESH AUTH]",{provider:"Supabase",role:user.Rol,totalMs:Math.round(performance.now()-adminLoginStarted)});
     msg("Autentificare Supabase reusita. Datele modulelor se conecteaza in continuare.",true);
   }catch(e){
