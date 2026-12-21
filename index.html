@@ -702,6 +702,46 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
   }
 }
 </style>
+<style id="ofresh-intervention-mobile-modal-final-override">
+@media (max-width: 650px) {
+  #modalRoot .modalBackdrop.ofreshInterventionModal {
+    position:fixed!important; inset:0!important; width:100vw!important; height:100vh!important; height:100dvh!important;
+    display:flex!important; align-items:stretch!important; justify-content:stretch!important;
+    padding:0!important; margin:0!important; overflow:hidden!important;
+    background:#fff!important; z-index:99999!important;
+  }
+  #modalRoot .modal.ofreshInterventionDialog {
+    position:fixed!important; inset:0!important; width:100vw!important; max-width:none!important;
+    height:100vh!important; height:100dvh!important; max-height:none!important;
+    margin:0!important; border:0!important; border-radius:0!important;
+    display:flex!important; flex-direction:column!important; overflow:hidden!important;
+    background:#fff!important; box-shadow:none!important;
+  }
+  #modalRoot .modal.ofreshInterventionDialog .modalHeader {
+    position:relative!important; flex:0 0 auto!important; top:auto!important;
+  }
+  #modalRoot .modal.ofreshInterventionDialog .modalBody {
+    flex:1 1 0!important; min-height:0!important; overflow-y:auto!important;
+    overscroll-behavior:contain!important; -webkit-overflow-scrolling:touch!important;
+  }
+  #modalRoot .modal.ofreshInterventionDialog .modalFooter {
+    position:relative!important; display:flex!important; flex:0 0 auto!important;
+    visibility:visible!important; opacity:1!important; flex-wrap:nowrap!important;
+    gap:8px!important; padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;
+    background:#fff!important; border-top:1px solid #dce5e2!important;
+    box-shadow:0 -4px 14px rgba(0,0,0,.08)!important; z-index:20!important;
+  }
+  #modalRoot .modal.ofreshInterventionDialog .modalFooter button,
+  #modalRoot .modal.ofreshInterventionDialog .modalFooter #modalSaveBtn {
+    display:inline-flex!important; visibility:visible!important; opacity:1!important;
+    flex:1 1 0!important; min-width:0!important; min-height:54px!important;
+    align-items:center!important; justify-content:center!important;
+  }
+  #modalRoot .modal.ofreshInterventionDialog .modalFooter #modalSaveBtn {
+    background:#20977f!important; color:#fff!important; border:0!important; font-weight:800!important;
+  }
+}
+</style>
 </head>
 <body>
 <aside class="sidebar">
