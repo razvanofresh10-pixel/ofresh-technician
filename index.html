@@ -3934,7 +3934,6 @@ async function saveMaintenancePV(){
     window.__ofreshPendingIntervention=null;window.__ofreshInterventionPhotos=[];
     const link=result.pv.signed_url||"";
     modal("Proces verbal salvat",'<div class="notice">Procesul verbal de mentenanță '+pvEscape(result.pv.numar_pv||p.pvNumber)+' a fost semnat și salvat în istoricul intervenției.</div>'+(link?'<p><a href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide procesul verbal PDF</a></p>':""),"Închide","closeModal()");
-    if(techSession)setTimeout(()=>showTechnicianHome(),1200);
     msg("Interventia si procesul verbal de mentenanta au fost salvate.",true);
   }catch(e){console.error("[OFRESH PV]",e);msg(e?.message||"Nu am putut genera sau salva PV-ul.",false);if(btn){btn.disabled=false;btn.textContent="Reincearca salvarea PV";}}
 }
