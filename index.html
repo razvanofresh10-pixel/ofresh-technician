@@ -743,6 +743,20 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
   }
 }
 </style>
+
+<style id="ofresh-intervention-modal-hard-isolation">
+/* The intervention dialog must replace the app visually, not float over a translucent page. */
+body:has(#modalRoot .ofreshInterventionModal){overflow:hidden!important;height:100%!important;}
+body:has(#modalRoot .ofreshInterventionModal)>:not(#modalRoot){visibility:hidden!important;}
+#modalRoot:has(.ofreshInterventionModal){position:fixed!important;inset:0!important;display:block!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:2147483647!important;pointer-events:auto!important;background:#fff!important;isolation:isolate!important;}
+#modalRoot .modalBackdrop.ofreshInterventionModal{position:fixed!important;inset:0!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100vh!important;min-height:100dvh!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:1!important;visibility:visible!important;background:#fff!important;z-index:2147483647!important;isolation:isolate!important;}
+#modalRoot .modal.ofreshInterventionDialog{position:fixed!important;inset:0!important;display:flex!important;flex-direction:column!important;width:100vw!important;max-width:none!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;opacity:1!important;visibility:visible!important;background:#fff!important;box-shadow:none!important;z-index:2147483647!important;}
+#modalRoot .ofreshInterventionDialog .modalHeader{position:relative!important;top:auto!important;flex:0 0 auto!important;background:#fff!important;}
+#modalRoot .ofreshInterventionDialog .modalBody{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;background:#fff!important;-webkit-overflow-scrolling:touch!important;}
+#modalRoot .ofreshInterventionDialog .modalFooter{position:relative!important;display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;gap:8px!important;visibility:visible!important;opacity:1!important;background:#fff!important;border-top:1px solid #dce5e2!important;z-index:2147483647!important;}
+#modalRoot .ofreshInterventionDialog .modalFooter button,#modalRoot .ofreshInterventionDialog .modalFooter #modalSaveBtn{display:inline-flex!important;visibility:visible!important;opacity:1!important;flex:1 1 0!important;min-width:0!important;min-height:54px!important;align-items:center!important;justify-content:center!important;}
+#modalRoot .ofreshInterventionDialog .modalFooter #modalSaveBtn{background:#20977f!important;color:#fff!important;border:0!important;font-weight:800!important;}
+</style>
 </head>
 <body>
 <aside class="sidebar">
