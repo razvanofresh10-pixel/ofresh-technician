@@ -788,7 +788,7 @@ let ofreshRecoveryAccessToken="";
 const OFRESH_SUPABASE_KEY="sb_publishable_a02U8Z2mHoP80mvDATdHHg_8PxojMYb";
 let ofreshSupabaseSession=null;
 try{ofreshSupabaseSession=JSON.parse(localStorage.getItem("ofresh_supabase_session")||"null");}catch{ofreshSupabaseSession=null;}
-let ofreshMobileSessionToken=localStorage.getItem("ofresh_mobile_session_token")||"";
+let ofreshMobileSessionToken="";try{ofreshMobileSessionToken=localStorage.getItem("ofresh_mobile_session_token")||"";}catch(e){ofreshMobileSessionToken="";console.warn("[OFRESH] localStorage indisponibil; continui fara sesiune mobila salvata.",e);}
 async function ofreshSupabaseMobileLogin(phone,pin){
   const response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/"+OFRESH_API_FUNCTION,{
     method:"POST",headers:{"Content-Type":"application/json","apikey":OFRESH_SUPABASE_KEY},
