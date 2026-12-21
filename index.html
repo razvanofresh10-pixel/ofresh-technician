@@ -766,10 +766,13 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
 <div class="wrap"><div id="app"><div class="loading">Se incarca OFRESH...</div></div></div>
 </main><div id="modalRoot"></div><div id="message" class="message"></div>
 <script>
-/* OFRESH: clear old service workers/caches so an older mobile/desktop build cannot override the current app. */
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then(function(regs){ regs.forEach(function(r){ r.unregister(); }); }).catch(function(){});
-  if (window.caches) caches.keys().then(function(keys){ keys.forEach(function(k){ if (/ofresh/i.test(k)) caches.delete(k); }); }).catch(function(){});
+/* OFRESH PWA: pastram service worker-ul activ pentru instalarea aplicatiei.
+   Nu stergem cache-urile si nu dezinstalam inregistrarile la fiecare incarcare. */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./ofresh-sw.js", { scope: "./" })
+      .catch(function (error) { console.warn("[OFRESH PWA] Service Worker registration failed:", error); });
+  });
 }
 </script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -5525,7 +5528,7 @@ else if(publicQueryToken){publicMachinePage(publicQueryToken,true);}
 else if(publicHashToken){publicMachinePage(publicHashToken,true);}
 else if(publicParams.get("m")|| (publicParams.get("public")==="1"&&(publicParams.get("aparat")||publicParams.get("serie")))){publicMachinePage(publicParams.get("m")||publicParams.get("aparat")||publicParams.get("serie"));}
 else {
-  if(false && "serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("ofresh-sw.js").catch(()=>{});}
+  // Service Worker-ul PWA este inregistrat la incarcarea paginii, mai sus.
   // Linkurile Supabase de recuperare sunt tratate de handleSupabaseRecoveryLink() mai sus.
   if(publicParams.get("filer")==="1"){setTimeout(openFilerLogin,50);}
   else if(publicParams.get("tehnician")==="1"){setTimeout(openTechLogin,50);}
