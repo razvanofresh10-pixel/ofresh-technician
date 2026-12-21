@@ -1020,7 +1020,7 @@ function mergeClientDataFromLoadedSheets(){
   ofreshMergedClientiRef = db.Clienti;
 }
 
-async function loadAdminDashboard(background=true){
+async async function loadAdminDashboard(background=true){
   const dashboardStarted=performance.now();
   try{
     const data = await api({action:"dashboardData"});
