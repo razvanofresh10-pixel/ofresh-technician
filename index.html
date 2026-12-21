@@ -2615,7 +2615,10 @@ async function exportCommercialWorkbook(){
       if(cell)cell.l={Target:photo.url,Tooltip:filerNormalizeAccessValue(photo.categorie).includes("aviz")?"Deschide avizul":"Deschide fotografia"};
     }));
 
-    // Fostul export separat "De facturat" devine o foaie in acelasi registru.
+    // Integram integral vechiul export "De facturat" in registrul descarcat de butonul Export de sus.
+    // Refolosim aceeasi incarcare, filtrare si formatare ca in exportul separat, fara descarcare separata.
+    const invoiceHistoryReady=await ensureCommercialHistory();
+    if(!invoiceHistoryReady) throw new Error("Nu s-a putut incarca istoricul pentru foaia De facturat. Reincearca exportul.");
     const isYes=value=>value===true||String(value??"").trim().toLocaleUpperCase("ro-RO")==="DA";
     const invoiceRows=(commercialDb.Interventii||[]).filter(row=>
       isYes(row["Solicitare client"]??row.SolicitareClient??row.solicitare_client??row.solicitareClient??row.de_facturat??row.deFacturat??row["De facturat"])
