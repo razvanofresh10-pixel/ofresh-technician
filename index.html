@@ -662,6 +662,46 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
 .sidebar .nav button>span:not(.navIcon){font-size:12px!important;font-weight:600;line-height:1.25;}
 .sidebar .nav button .navIcon{font-size:12px!important;line-height:1.25;}
 </style>
+<style id="ofresh-intervention-mobile-modal-fix">
+@media(max-width:650px){
+  #modalRoot .modalBackdrop.ofreshInterventionModal{
+    position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+    padding:0!important;margin:0!important;align-items:stretch!important;justify-content:stretch!important;
+    background:rgba(247,250,249,.99)!important;overflow:hidden!important;
+  }
+  #modalRoot .ofreshInterventionDialog{
+    position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+    max-width:none!important;max-height:none!important;margin:0!important;border-radius:0!important;
+    display:flex!important;flex-direction:column!important;overflow:hidden!important;
+    box-shadow:none!important;background:#fff!important;
+  }
+  #modalRoot .ofreshInterventionDialog .modalHeader{
+    position:relative!important;top:auto!important;flex:0 0 auto!important;
+    padding:12px 14px!important;
+  }
+  #modalRoot .ofreshInterventionDialog .modalBody{
+    flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;
+    overscroll-behavior:contain!important;padding:14px!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  #modalRoot .ofreshInterventionDialog .modalFooter{
+    position:relative!important;bottom:auto!important;flex:0 0 auto!important;
+    display:flex!important;visibility:visible!important;opacity:1!important;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;
+    background:#fff!important;border-top:1px solid #dce5e2!important;
+    box-shadow:0 -4px 14px rgba(0,0,0,.08)!important;
+  }
+  #modalRoot .ofreshInterventionDialog .modalFooter button{
+    display:inline-flex!important;visibility:visible!important;opacity:1!important;
+    flex:1 1 50%!important;min-width:0!important;min-height:54px!important;
+    align-items:center!important;justify-content:center!important;
+  }
+  #modalRoot .ofreshInterventionDialog .modalFooter #modalSaveBtn{
+    background:#20977f!important;color:#fff!important;border:0!important;
+    font-weight:800!important;z-index:10!important;
+  }
+}
+</style>
 </head>
 <body>
 <aside class="sidebar">
@@ -3525,6 +3565,32 @@ function openIntervention(existing={}){
       </div>
       ${inputField("Observatii","obs",existing.Observatii||"","text",true)}
     </div>`,`Salveaza interventia`,`saveIntervention()`);
+
+  const interventionModalRoot=document.getElementById("modalRoot");
+  const interventionBackdrop=interventionModalRoot?.querySelector(".modalBackdrop");
+  const interventionDialog=interventionModalRoot?.querySelector(".modal");
+  interventionBackdrop?.classList.add("ofreshInterventionModal");
+  interventionDialog?.classList.add("ofreshInterventionDialog");
+  const interventionFooter=interventionDialog?.querySelector(".modalFooter");
+  let interventionSaveButton=interventionFooter?.querySelector("#modalSaveBtn");
+  if(interventionFooter&&!interventionSaveButton){
+    interventionSaveButton=document.createElement("button");
+    interventionSaveButton.type="button";
+    interventionSaveButton.id="modalSaveBtn";
+    interventionSaveButton.className="primaryButton";
+    interventionSaveButton.textContent="Salveaza interventia";
+    interventionSaveButton.addEventListener("click",()=>saveIntervention());
+    interventionFooter.appendChild(interventionSaveButton);
+  }
+  if(interventionSaveButton){
+    interventionSaveButton.style.setProperty("display","inline-flex","important");
+    interventionSaveButton.style.setProperty("visibility","visible","important");
+    interventionSaveButton.style.setProperty("opacity","1","important");
+    interventionSaveButton.style.setProperty("align-items","center","important");
+    interventionSaveButton.style.setProperty("justify-content","center","important");
+    interventionSaveButton.style.setProperty("min-height","54px","important");
+    interventionSaveButton.style.setProperty("flex","1 1 50%","important");
+  }
 
   const photoInput=document.getElementById("f_interventionPhotos");
   const photoPreview=document.getElementById("interventionPhotoPreview");
