@@ -766,6 +766,27 @@ html body.ofreshFilerMode #app{width:100%!important;max-width:none!important}
 <header class="topbar"><div><div class="breadcrumb">OFRESH / <span id="crumb">Dashboard</span></div><h1 id="pageTitle">Dashboard</h1></div></header>
 <div class="wrap"><div id="app"><div class="loading">Se incarca OFRESH...</div></div></div>
 </main><div id="modalRoot"></div><div id="message" class="message"></div>
+<script id="ofresh-early-startup-diagnostics">
+/* Capture runtime errors before the main application script is evaluated. */
+(function(){
+  if(window.__ofreshStartupDiagnosticsInstalled)return;
+  window.__ofreshStartupDiagnosticsInstalled=true;
+  window.__ofreshStartupErrors=[];
+  function record(type,message,source,line,column){
+    try{
+      var list=window.__ofreshStartupErrors;
+      if(list.length<12)list.push({type:type,message:String(message||"Eroare fara mesaj"),source:String(source||""),line:Number(line||0),column:Number(column||0),time:Date.now()});
+    }catch(e){}
+  }
+  window.addEventListener("error",function(ev){
+    record("error",ev.message||ev.error&&ev.error.message||"Eroare JavaScript",ev.filename,ev.lineno,ev.colno);
+  },true);
+  window.addEventListener("unhandledrejection",function(ev){
+    var reason=ev.reason;
+    record("unhandledrejection",reason&&reason.stack||reason&&reason.message||reason||"Promise respinsa");
+  });
+})();
+</script>
 <script>
 /* OFRESH PWA: pastram service worker-ul activ pentru instalarea aplicatiei.
    Nu stergem cache-urile si nu dezinstalam inregistrarile la fiecare incarcare. */
@@ -5681,7 +5702,8 @@ window.addEventListener("error",function(ev){
 (function(){
   var mobile=(window.matchMedia&&window.matchMedia("(max-width:768px)").matches)||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   if(!mobile)return;
-  var lastError="";
+  var earlyErrors=window.__ofreshStartupErrors||[];
+  var lastError=earlyErrors.length?earlyErrors.slice(0,4).map(function(x){return x.type+": "+x.message+(x.source?" ("+x.source.split("/").pop()+":"+x.line+")":"");}).join(" | "):"";
   window.addEventListener("error",function(ev){lastError=String(ev.message||ev.error&&ev.error.message||"Eroare JavaScript");});
   window.addEventListener("unhandledrejection",function(ev){lastError=String(ev.reason&&ev.reason.message||ev.reason||"Eroare de initializare");});
   window.setTimeout(function(){
