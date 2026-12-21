@@ -4181,6 +4181,7 @@ async function saveMaintenancePV(){
     const canvas=await window.html2canvas(page,{scale:2,backgroundColor:"#ffffff",useCORS:true,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight)});
     document.body.removeChild(page);
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
+    // Paginated A4 export: keep every maintenance operation and both signatures in the PDF.
     const pageWidth=190,pageHeight=281;
     const pxPerPage=Math.floor(canvas.width*pageHeight/pageWidth);
     let offsetY=0,pageNo=0;
