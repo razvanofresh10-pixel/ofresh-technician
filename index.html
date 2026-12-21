@@ -4171,7 +4171,7 @@ async function saveMaintenancePV(){
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
     // Foloseste sigla OFRESH dedicata documentelor, nu logo-ul din fereastra aplicatiei.
-    const logo=new URL("ofresh-logo.png",document.baseURI).href;
+    const logo=document.querySelector(".brandLogo")?.src||document.querySelector("#modalRoot .modalLogo")?.src||"";
     const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
     const opsHtml=operations.length?operations.map((x,i)=>'<tr><td style="width:38px;padding:9px 10px;border-bottom:1px solid #dce5e2;text-align:center;color:#16836d;font-weight:700">'+(i+1)+'</td><td style="padding:9px 10px;border-bottom:1px solid #dce5e2">'+pvEscape(x)+'</td></tr>').join(""):'<tr><td colspan="2" style="padding:10px">Nu au fost bifate operatiuni.</td></tr>';
     const page=document.createElement("div");
