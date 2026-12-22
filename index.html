@@ -3960,8 +3960,7 @@ async function saveMaintenancePV(){
   }catch(e){console.error("[OFRESH PV]",e);msg(e?.message||"Nu am putut genera sau salva PV-ul.",false);if(btn){btn.disabled=false;btn.textContent="Reincearca salvarea PV";}}
 }
 
-async 
-function interventionsPage(){
+async function interventionsPage(){
  const interventionsLoaded=typeof ofreshLoadedSheets!=="undefined" && ofreshLoadedSheets.has("Interventii");
  const rows=(Array.isArray(db.Interventii)?db.Interventii:[]).filter(matches);
  const photos=Array.isArray(db["Poze Interventii"])?db["Poze Interventii"]:[];
