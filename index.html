@@ -4153,6 +4153,9 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientRec.Adresa||clientRec.adresa||clientRec["Adresa locatie"]||"",clientRec.Oras||clientRec.oras||clientRec.Judet||clientRec.judet||""].filter(Boolean).join(", ");
   const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
   const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||m.serie_aparat||m["Serie aparatului"]||"";
+  if(!String(clientName||"").trim())throw new Error("Numele clientului nu a fost preluat automat. Verifica asocierea aparatului cu clientul.");
+  if(!String(serial||"").trim())throw new Error("Seria aparatului lipseste din fisa aparatului. Completeaza seria in Aparate inainte de PV.");
+  if(!String(technician||"").trim())throw new Error("Numele tehnicianului nu a fost identificat din contul autentificat.");
   const pvLogo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2264%22%20rx%3D%2261%22%20ry%3D%2262%22%20fill%3D%22%23050505%22%2F%3E%3Cpath%20d%3D%22M27%2049c7-17%2020-25%2034-28-3%2015-13%2025-34%2028z%22%20fill%3D%22%238fbd35%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2227%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3ECFresh%3C%2Ftext%3E%3C%2Fsvg%3E";
   const operations=String(pending.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
   const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
@@ -4253,7 +4256,9 @@ async function saveMaintenancePV(){
       pdf.addImage(sliceData,"JPEG",10,8,pageWidth,renderedHeight);
       offsetY+=sliceHeight;pageNo++;
     }
-    const dataUrl=pdf.output("datauristring");
+    const pdfDataUri=pdf.output("datauristring");
+    const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
+    if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
     const result=await api({action:"savePV",interventionId:p.interventionId,pdfBase64:dataUrl,numarPV:p.pvNumber,operatiuni:operations,reprezentantNume:rep,reprezentantFunctie:role});
     if(!result||result.success!==true||!result.pv)throw new Error(result?.error||"Supabase nu a confirmat salvarea PV-ului.");
     window.__ofreshPendingIntervention=null;window.__ofreshInterventionPhotos=[];
