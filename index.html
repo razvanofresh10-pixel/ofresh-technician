@@ -5729,9 +5729,9 @@ function closeTechLogin(){
   showAccessPage();
 }
 function showAccessPage(){
-  // Incepe incalzirea cache-ului in timp ce utilizatorul se afla pe ecranul de acces.
-
-  filerRestoreAppShell();
+  // Ecranul de acces trebuie sa poata fi afisat chiar daca restaurarea optionala
+  // a shell-ului Filer a esuat. Nu lasam aplicatia blocata pe "Se incarca OFRESH...".
+  try{filerRestoreAppShell();}catch(e){console.warn("[OFRESH STARTUP] Restaurarea shell-ului Filer a esuat:",e);}
   document.body.classList.remove("ofreshFilerMode");
   document.body.classList.add("ofreshAccess"); document.querySelector(".sidebar")?.classList.add("accessHiddenForce"); document.querySelector(".topbar")?.classList.add("accessHiddenForce");
   adminSession=null; commercialSession=null; techSession=null; filerSession=null;
@@ -5886,7 +5886,14 @@ else {
   else if(publicParams.get("comercial")==="1"){setTimeout(openCommercial,50);}
   else if(publicParams.get("administrator")==="1"||publicParams.get("admin")==="1"){setTimeout(openAdminLogin,50);}
   else if((window.matchMedia && window.matchMedia("(max-width: 768px)").matches) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)){setTimeout(openTechLogin,50);}
-  else{showAccessPage();}
+  else{
+    try{showAccessPage();}
+    catch(startupError){
+      console.error("[OFRESH STARTUP] Eroare la afisarea ecranului de acces:",startupError);
+      const app=document.getElementById("app");
+      if(app)app.innerHTML='<section class="panel" style="margin:24px;padding:24px"><h2>OFRESH nu a putut porni</h2><p>Eroare la initializarea ecranului de acces:</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+String(startupError&&startupError.stack||startupError).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c];})+'</pre><button class="primaryButton" onclick="location.reload()">Reincarca aplicatia</button></section>';
+    }
+  }
 }
 
 // OFRESH: Enter saves a modal form once; textarea keeps normal newlines.
