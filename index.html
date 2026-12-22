@@ -4145,14 +4145,15 @@ function pvSignatureCanvas(id){
 function pvCanvasHasInk(id){const c=document.getElementById(id);if(!c)return false;const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]>0)return true;return false;}
 async function openMaintenancePV(pending,m,clientName,technician){
   window.__ofreshPVContext={pending,m,clientName,technician};
-  const dateText=(pending.rec.Data||new Date().toISOString().slice(0,10)).split("-").reverse().join(".");
+  const rawDateText=String(pending.rec.Data||pending.rec["Data/Ora interventie"]||new Date().toISOString().slice(0,10)).slice(0,10);
+  const dateText=/^\d{4}-\d{2}-\d{2}$/.test(rawDateText)?rawDateText.split("-").reverse().join("."):rawDateText;
   const year=new Date().getFullYear();
   if(!pending.pvNumber)pending.pvNumber="PV-"+year+"-"+String(Date.now()).slice(-8);
   const clientRec=(db.Clienti||[]).find(x=>String(clientId(x))===String(pending.rec["ID Client"]||""))||{};
   const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientRec.Adresa||clientRec.adresa||clientRec["Adresa locatie"]||"",clientRec.Oras||clientRec.oras||clientRec.Judet||clientRec.judet||""].filter(Boolean).join(", ");
   const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
-  const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||"";
-  const pvLogo="/cfresh-pv-logo.svg";
+  const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||m.serie_aparat||m["Serie aparatului"]||"";
+  const pvLogo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2264%22%20rx%3D%2261%22%20ry%3D%2262%22%20fill%3D%22%23050505%22%2F%3E%3Cpath%20d%3D%22M27%2049c7-17%2020-25%2034-28-3%2015-13%2025-34%2028z%22%20fill%3D%22%238fbd35%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2227%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3ECFresh%3C%2Ftext%3E%3C%2Fsvg%3E";
   const operations=String(pending.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
   const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
   const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
@@ -4186,16 +4187,17 @@ async function saveMaintenancePV(){
     if(!pvCanvasHasInk("pvCustomerSignature")||!pvCanvasHasInk("pvTechnicianSignature"))throw new Error("Sunt necesare semnaturile reprezentantului si tehnicianului.");
     await ensurePVLibraries();
     const p=ctx.pending,m=ctx.m,client=ctx.clientName,tech=ctx.technician;
-    const date=(p.rec.Data||new Date().toISOString().slice(0,10)).split("-").reverse().join(".");
+    const rawDate=String(p.rec.Data||p.rec["Data/Ora interventie"]||new Date().toISOString().slice(0,10)).slice(0,10);
+    const date=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate.split("-").reverse().join("."):rawDate;
     const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
-    const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||"";
+    const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||m.serie_aparat||m["Serie aparatului"]||"";
     const clientRec=(db.Clienti||[]).find(x=>String(clientId(x))===String(p.rec["ID Client"]||""))||{};
     const clientAddress=[clientRec.Adresa||clientRec.adresa||clientRec["Adresa locatie"]||"",clientRec.Oras||clientRec.oras||clientRec.Judet||clientRec.judet||""].filter(Boolean).join(", ");
     const clientPhone=clientRec.Telefon||clientRec.telefon||clientRec.Phone||"";
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
     // Sigla rotunda CFresh din modelul original al procesului-verbal de mentenanta.
-    const logo="/cfresh-pv-logo.svg";
+    const logo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2264%22%20rx%3D%2261%22%20ry%3D%2262%22%20fill%3D%22%23050505%22%2F%3E%3Cpath%20d%3D%22M27%2049c7-17%2020-25%2034-28-3%2015-13%2025-34%2028z%22%20fill%3D%22%238fbd35%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2227%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3ECFresh%3C%2Ftext%3E%3C%2Fsvg%3E";
     const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
     const opsHtml=operations.length?operations.map((x,i)=>'<tr><td style="width:38px;padding:9px 10px;border-bottom:1px solid #dce5e2;text-align:center;color:#16836d;font-weight:700">'+(i+1)+'</td><td style="padding:9px 10px;border-bottom:1px solid #dce5e2">'+pvEscape(x)+'</td></tr>').join(""):'<tr><td colspan="2" style="padding:10px">Nu au fost bifate operatiuni.</td></tr>';
     const page=document.createElement("div");
@@ -4231,7 +4233,9 @@ async function saveMaintenancePV(){
     `;
     page.innerHTML=page.innerHTML.replaceAll("__PVNUMBER__",pvEscape(p.pvNumber)).replaceAll("__DATE__",pvEscape(date)).replaceAll("__CLIENT__",pvEscape(client)).replaceAll("__REP__",pvEscape(rep)).replaceAll("__ROLE__",pvEscape(role)).replaceAll("__TECH__",pvEscape(tech)).replaceAll("__ADDRESS__",pvEscape(address||"—")).replaceAll("__MODEL__",pvEscape(model||"Aparat de apă")).replaceAll("__SERIAL__",pvEscape(serial||"—")).replace("__OPS__",opsHtml).replace("__TECHSIG__",document.getElementById("pvTechnicianSignature").toDataURL("image/png")).replace("__CLIENTSIG__",document.getElementById("pvCustomerSignature").toDataURL("image/png"));
     document.body.appendChild(page);
-    const canvas=await window.html2canvas(page,{scale:2,backgroundColor:"#ffffff",useCORS:true,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight)});
+    const logoImage=page.querySelector("header img");
+    if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla CFresh nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
+    const canvas=await window.html2canvas(page,{scale:2,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight)});
     document.body.removeChild(page);
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
     // Paginated A4 export: keep every maintenance operation and both signatures in the PDF.
