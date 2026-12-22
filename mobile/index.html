@@ -658,6 +658,8 @@ window.addEventListener('beforeunload',function(event){
 @media(max-width:650px){
   html:has(#modalRoot .ofreshInterventionModal),body:has(#modalRoot .ofreshInterventionModal){overflow:hidden!important;height:100%!important;}
   #modalRoot{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:2147483647!important;pointer-events:auto!important;background:#f7faf9!important;}
+  body:has(#modalRoot .ofreshInterventionModal)>:not(#modalRoot):not(#message){visibility:hidden!important;pointer-events:none!important;}
+  #modalRoot .modalBackdrop.ofreshInterventionModal{background:#fff!important;opacity:1!important;}
   #modalRoot .modalBackdrop.ofreshInterventionModal{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100vh!important;min-height:100dvh!important;padding:0!important;margin:0!important;align-items:stretch!important;justify-content:stretch!important;background:#f7faf9!important;opacity:1!important;overflow:hidden!important;z-index:2147483647!important;isolation:isolate!important;}
   #modalRoot .ofreshInterventionDialog{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100vh!important;min-height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;box-shadow:none!important;background:#fff!important;}
   #modalRoot .ofreshInterventionDialog .modalHeader{position:relative!important;top:auto!important;flex:0 0 auto!important;padding:12px 14px!important;}
