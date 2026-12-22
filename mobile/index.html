@@ -3806,7 +3806,7 @@ async function saveMaintenancePV(){
     const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
     const opsHtml=operations.length?operations.map((x,i)=>'<tr><td style="width:38px;padding:9px 10px;border-bottom:1px solid #dce5e2;text-align:center;color:#16836d;font-weight:700">'+(i+1)+'</td><td style="padding:9px 10px;border-bottom:1px solid #dce5e2">'+pvEscape(x)+'</td></tr>').join(""):'<tr><td colspan="2" style="padding:10px">Nu au fost bifate operatiuni.</td></tr>';
     const page=document.createElement("div");
-    page.style.cssText="position:fixed;left:-10000px;top:0;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55";
+    page.style.cssText="position:fixed;left:0;top:0;z-index:1;pointer-events:none;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55";
     page.innerHTML=`
       <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding-bottom:16px;border-bottom:3px double #555">
         <div style="font-size:13px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
@@ -3840,8 +3840,18 @@ async function saveMaintenancePV(){
     document.body.appendChild(page);
     const logoImage=page.querySelector("header img");
     if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla CFresh nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
-    const canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight)});
-    document.body.removeChild(page);
+    let canvas;
+    try{
+      // html2canvas returns a white page when its target is outside the viewport.
+      canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:Math.max(794,window.innerWidth),windowHeight:Math.max(1123,page.scrollHeight),scrollX:0,scrollY:0});
+    }finally{
+      if(page.isConnected)document.body.removeChild(page);
+    }
+    // Never upload a blank PDF: require actual non-white text/logo/signature pixels.
+    const pixels=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+    let visiblePixels=0;
+    for(let i=0;i<pixels.length;i+=16){if(pixels[i]<238||pixels[i+1]<238||pixels[i+2]<238){visiblePixels++;if(visiblePixels>100)break;}}
+    if(visiblePixels<=100)throw new Error("PDF-ul a iesit alb. Nu l-am salvat; reincearca generarea procesului verbal.");
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
     // Paginated A4 export: keep every maintenance operation and both signatures in the PDF.
     const pageWidth=190,pageHeight=281;
