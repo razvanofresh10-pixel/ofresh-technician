@@ -6024,24 +6024,30 @@ window.addEventListener("error",function(ev){
 
 
 <script id="ofresh-mobile-startup-watchdog">
-/* OFRESH mobile startup guard: never leave the technician on the initial loading placeholder. */
+/* OFRESH universal startup recovery: retry the initial read once and expose runtime errors instead of a permanent loader. */
 (function(){
-  var mobile=(window.matchMedia&&window.matchMedia("(max-width:768px)").matches)||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  if(!mobile)return;
   var earlyErrors=window.__ofreshStartupErrors||[];
   var lastError=earlyErrors.length?earlyErrors.slice(0,4).map(function(x){return x.type+": "+x.message+(x.source?" ("+x.source.split("/").pop()+":"+x.line+")":"");}).join(" | "):"";
   window.addEventListener("error",function(ev){lastError=String(ev.message||ev.error&&ev.error.message||"Eroare JavaScript");});
   window.addEventListener("unhandledrejection",function(ev){lastError=String(ev.reason&&ev.reason.message||ev.reason||"Eroare de initializare");});
   window.setTimeout(function(){
     var app=document.getElementById("app");
-    if(!app || document.getElementById("techLoginScreen") || !/Se incarca OFRESH/i.test(app.textContent||""))return;
-    try{if(typeof window.openTechLogin==="function")window.openTechLogin();}catch(e){lastError=String(e&&e.message||e);}
+    if(!app || !/Se incarca OFRESH/i.test(app.textContent||""))return;
+    try{
+      if(window.adminSession && typeof window.loadAdminDashboard==="function" && !window.__ofreshStartupRetry){
+        window.__ofreshStartupRetry=true;
+        Promise.resolve(window.loadAdminDashboard(false)).catch(function(e){lastError=String(e&&e.message||e);});
+      }else if(typeof window.showAccessPage==="function" && !window.__ofreshStartupRetry){
+        window.__ofreshStartupRetry=true;
+        window.showAccessPage();
+      }
+    }catch(e){lastError=String(e&&e.message||e);}
     window.setTimeout(function(){
       var currentApp=document.getElementById("app");
-      if(!currentApp || document.getElementById("techLoginScreen") || !/Se incarca OFRESH/i.test(currentApp.textContent||""))return;
-      currentApp.innerHTML='<section style="max-width:460px;margin:32px auto;padding:24px;background:#fff;border:1px solid #dbe5e1;border-radius:16px;color:#243b35;font:15px Arial,sans-serif"><h2 style="margin-top:0">OFRESH nu a pornit complet</h2><p>Interfata de autentificare nu a putut fi initializata pe acest telefon.</p><p style="font-size:12px;color:#65756f;overflow-wrap:anywhere">'+String(lastError||"Nu a fost raportata o eroare JavaScript. Verifica conexiunea si reincarca pagina.").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];})+'</p><button type="button" onclick="location.reload()" style="width:100%;padding:14px;border:0;border-radius:10px;background:#087f68;color:white;font-weight:700">Reincearca pornirea</button></section>';
-    },500);
-  },1800);
+      if(!currentApp || !/Se incarca OFRESH/i.test(currentApp.textContent||""))return;
+      currentApp.innerHTML='<section style="max-width:620px;margin:32px auto;padding:24px;background:#fff;border:1px solid #dbe5e1;border-radius:16px;color:#243b35;font:15px Arial,sans-serif"><h2 style="margin-top:0">OFRESH nu a pornit complet</h2><p>Am incercat o singura reluare a pornirii. Eroarea detectata:</p><pre style="white-space:pre-wrap;font-size:12px;color:#65756f;overflow-wrap:anywhere">'+String(lastError||"Nu a fost raportata o eroare JavaScript; pornirea aplicatiei nu a continuat.").replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];})+'</pre><button type="button" onclick="location.reload()" style="width:100%;padding:14px;border:0;border-radius:10px;background:#087f68;color:white;font-weight:700">Reincearca pornirea</button></section>';
+    },1200);
+  },2500);
 })();
 </script>
 
