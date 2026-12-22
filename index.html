@@ -3507,8 +3507,8 @@ function openIntervention(existing={}){
   const interventionDialog=document.querySelector("#modalRoot .modal");
   if(interventionBackdrop)interventionBackdrop.classList.add("ofreshInterventionModal");
   if(interventionDialog)interventionDialog.classList.add("ofreshInterventionDialog");
-  const interventionSaveButton=document.getElementById("modalSaveBtn");
-  if(interventionSaveButton){interventionSaveButton.style.display="inline-flex";interventionSaveButton.style.visibility="visible";interventionSaveButton.style.minHeight="54px";}
+  const initialInterventionSaveButton=document.getElementById("modalSaveBtn");
+  if(initialInterventionSaveButton){initialInterventionSaveButton.style.display="inline-flex";initialInterventionSaveButton.style.visibility="visible";initialInterventionSaveButton.style.minHeight="54px";}
 
 
   const interventionFooter=interventionDialog?.querySelector(".modalFooter");
