@@ -3511,11 +3511,6 @@ function openIntervention(existing={}){
   if(interventionSaveButton){interventionSaveButton.style.display="inline-flex";interventionSaveButton.style.visibility="visible";interventionSaveButton.style.minHeight="54px";}
 
 
-  const interventionModalRoot=document.getElementById("modalRoot");
-  const interventionBackdrop=interventionModalRoot?.querySelector(".modalBackdrop");
-  const interventionDialog=interventionModalRoot?.querySelector(".modal");
-  interventionBackdrop?.classList.add("ofreshInterventionModal");
-  interventionDialog?.classList.add("ofreshInterventionDialog");
   const interventionFooter=interventionDialog?.querySelector(".modalFooter");
   let interventionSaveButton=interventionFooter?.querySelector("#modalSaveBtn");
   if(interventionFooter&&!interventionSaveButton){
