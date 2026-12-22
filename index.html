@@ -3776,6 +3776,77 @@ function openIntervention(existing={}){
     interventionSaveButton.style.setProperty("flex","1 1 50%","important");
   }
 
+  // Rebuild the action bar deterministically: some mobile WebViews were showing only Cancel.
+  if(interventionFooter){
+    interventionFooter.replaceChildren();
+    interventionFooter.style.setProperty("display","flex","important");
+    interventionFooter.style.setProperty("flex-direction","row","important");
+    interventionFooter.style.setProperty("flex-wrap","nowrap","important");
+    interventionFooter.style.setProperty("gap","10px","important");
+    interventionFooter.style.setProperty("width","100%","important");
+    interventionFooter.style.setProperty("box-sizing","border-box","important");
+    interventionFooter.style.setProperty("padding","12px 14px calc(12px + env(safe-area-inset-bottom))","important");
+    interventionFooter.style.setProperty("background","#fff","important");
+    interventionFooter.style.setProperty("border-top","1px solid #dce5e2","important");
+    const cancel=document.createElement("button");
+    cancel.type="button";cancel.className="secondaryButton";cancel.textContent="Anuleaza";
+    cancel.addEventListener("click",closeModal);
+    const save=document.createElement("button");
+    save.type="button";save.id="modalSaveBtn";save.className="primaryButton";
+    save.textContent="Salveaza interventia";
+    save.addEventListener("click",()=>saveIntervention());
+    [cancel,save].forEach(button=>{
+      button.style.setProperty("display","inline-flex","important");
+      button.style.setProperty("visibility","visible","important");
+      button.style.setProperty("opacity","1","important");
+      button.style.setProperty("flex","1 1 0","important");
+      button.style.setProperty("min-width","0","important");
+      button.style.setProperty("min-height","56px","important");
+      button.style.setProperty("align-items","center","important");
+      button.style.setProperty("justify-content","center","important");
+      button.style.setProperty("position","relative","important");
+      button.style.setProperty("z-index","2147483647","important");
+    });
+    save.style.setProperty("background","#20977f","important");
+    save.style.setProperty("color","#fff","important");
+    save.style.setProperty("border","0","important");
+    save.style.setProperty("font-weight","800","important");
+    interventionFooter.append(cancel,save);
+  }
+  // Pin the dialog to the visual viewport so mobile browser chrome cannot crop its footer.
+  if(interventionModalRoot){
+    interventionModalRoot.style.setProperty("position","fixed","important");
+    interventionModalRoot.style.setProperty("inset","0","important");
+    interventionModalRoot.style.setProperty("height","100dvh","important");
+    interventionModalRoot.style.setProperty("width","100vw","important");
+    interventionModalRoot.style.setProperty("z-index","2147483647","important");
+    interventionModalRoot.style.setProperty("pointer-events","auto","important");
+  }
+  if(interventionBackdrop){
+    interventionBackdrop.style.setProperty("position","fixed","important");
+    interventionBackdrop.style.setProperty("inset","0","important");
+    interventionBackdrop.style.setProperty("height","100dvh","important");
+    interventionBackdrop.style.setProperty("width","100vw","important");
+    interventionBackdrop.style.setProperty("padding","0","important");
+    interventionBackdrop.style.setProperty("background","rgba(255,255,255,.99)","important");
+    interventionBackdrop.style.setProperty("z-index","2147483647","important");
+  }
+  if(interventionDialog){
+    interventionDialog.style.setProperty("position","fixed","important");
+    interventionDialog.style.setProperty("inset","0","important");
+    interventionDialog.style.setProperty("width","100vw","important");
+    interventionDialog.style.setProperty("height","100dvh","important");
+    interventionDialog.style.setProperty("max-width","none","important");
+    interventionDialog.style.setProperty("max-height","none","important");
+    interventionDialog.style.setProperty("margin","0","important");
+    interventionDialog.style.setProperty("border-radius","0","important");
+    interventionDialog.style.setProperty("display","flex","important");
+    interventionDialog.style.setProperty("flex-direction","column","important");
+    interventionDialog.style.setProperty("overflow","hidden","important");
+  }
+  const fixedFooter=interventionDialog?.querySelector(".modalFooter");
+  if(fixedFooter)fixedFooter.style.setProperty("flex","0 0 auto","important");
+
   const photoInput=document.getElementById("f_interventionPhotos");
   const photoPreview=document.getElementById("interventionPhotoPreview");
   if(photoInput){
