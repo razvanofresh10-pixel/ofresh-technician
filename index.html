@@ -2363,6 +2363,27 @@ function commercialPhotoLinks(i){
   Object.keys(i||{}).filter(k=>/(fotografii|fotografie|poze|poza|photos?|image.?urls?)/i.test(k)).forEach(k=>add(i[k]));
   return found;
 }
+async function commercialMaintenancePVLinks(rows){
+  const links=new Map();
+  const candidates=(rows||[]).filter(row=>{
+    const id=String(row["ID Interventie"]||row["ID interventie"]||row.ID||row.id||"").trim();
+    if(!id)return false;
+    const machine=commercialMachineForIntervention(row)||{};
+    const category=[machineEquipmentType(machine),machineType(machine),machine.Producator||"",machine.Model||"",row["Categorie aparat"]||row.categorie_aparat||""].join(" ").toLowerCase();
+    return /aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(category)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(category);
+  });
+  for(let start=0;start<candidates.length;start+=5){
+    const batch=candidates.slice(start,start+5);
+    const results=await Promise.all(batch.map(async row=>{
+      const id=String(row["ID Interventie"]||row["ID interventie"]||row.ID||row.id||"").trim();
+      try{const response=await api({action:"getPV",interventionId:id});return {id,pv:response?.success===true?response.pv:null};}
+      catch(error){console.warn("[OFRESH PV EXPORT]",id,error);return {id,pv:null};}
+    }));
+    results.forEach(item=>{const url=String(item.pv?.signed_url||"").trim();if(url)links.set(item.id,url);});
+  }
+  return links;
+}
+
 function commercialInterventions(){
   const rows=commercialInterventionRows();
   const val=(row,...keys)=>{for(const key of keys){const v=row?.[key];if(v!==undefined&&v!==null&&String(v).trim()!=="")return Array.isArray(v)?v.join(", "):String(v);}return "";};
@@ -2672,8 +2693,11 @@ async function exportCommercialWorkbook(){
     ofreshStyleWorksheetHeader(wsFilters);
     wsFilters["!cols"]=[{wch:30},{wch:18},{wch:30},{wch:22},{wch:22},{wch:20},{wch:22},{wch:16}];
 
+    // Linkurile PV se cer doar la export, in loturi mici; nu incetinesc deschiderea istoricului.
+    const commercialInterventionSource=historyReady?(commercialDb.Interventii||[]):[];
+    const pvLinks=await commercialMaintenancePVLinks(commercialInterventionSource);
     // Exportam istoricul purificatoarelor cu aceleasi informatii afisate in pagina dedicata.
-    const interventionRows=historyReady?(commercialDb.Interventii||[]).map(i=>{
+    const interventionRows=historyReady?commercialInterventionSource.map(i=>{
       const val=(row,...keys)=>{
         for(const key of keys){
           if(row&&row[key]!==undefined&&row[key]!==null&&String(row[key]).trim()!=="")
@@ -2697,14 +2721,21 @@ async function exportCommercialWorkbook(){
         "Tip filtru":val(i,"Tip filtru","tipFiltru"),
         "Urmatoarea interventie":val(i,"Urmatoarea interventie","urmatoareaInterventie"),
         "Urmatorul schimb filtru":val(i,"Urmator schimb","Urmator schimb filtru","Urmatoarea schimbare"),
-        "De facturat":(String(val(i,"De facturat","deFacturat","Solicitare client")).toUpperCase()==="DA"||i.deFacturat===true)?"DA":"NU"
+        "De facturat":(String(val(i,"De facturat","deFacturat","Solicitare client")).toUpperCase()==="DA"||i.deFacturat===true)?"DA":"NU",
+        "Proces verbal":pvLinks.get(String(i["ID Interventie"]||i["ID interventie"]||i.ID||i.id||"").trim())?"Deschide proces verbal":""
       };
     }):[];
     const wsInterventions=interventionRows.length
       ?XLSX.utils.json_to_sheet(interventionRows)
       :XLSX.utils.json_to_sheet([{"Informatii":historyReady?"Nu exista interventii inregistrate.":"Istoricul interventiilor nu a putut fi incarcat. Exportati din nou dupa verificarea conexiunii."}]);
     ofreshStyleWorksheetHeader(wsInterventions);
-    wsInterventions["!cols"]=[{wch:22},{wch:30},{wch:18},{wch:30},{wch:22},{wch:22},{wch:24},{wch:48},{wch:20},{wch:22},{wch:22},{wch:14}];
+    wsInterventions["!cols"]=[{wch:22},{wch:30},{wch:18},{wch:30},{wch:22},{wch:22},{wch:24},{wch:48},{wch:20},{wch:22},{wch:22},{wch:14},{wch:24}];
+    interventionRows.forEach((row,rowIndex)=>{
+      const id=String((commercialInterventionSource[rowIndex]||{})["ID Interventie"]||(commercialInterventionSource[rowIndex]||{})["ID interventie"]||(commercialInterventionSource[rowIndex]||{}).ID||(commercialInterventionSource[rowIndex]||{}).id||"").trim();
+      const url=pvLinks.get(id);
+      const cell=wsInterventions[XLSX.utils.encode_cell({r:rowIndex+1,c:12})];
+      if(url&&cell)cell.l={Target:url,Tooltip:"Deschide procesul verbal PDF"};
+    });
 
     // In acelasi fisier includem si interventiile espressoarelor.
     let espressoRows=[];
@@ -6171,8 +6202,21 @@ body.ofreshAccess .accessVisualFinal::before, body.ofreshAccess .accessVisualFin
 #app .ofreshInterventionsTable th:nth-child(7){width:8%}
 #app .ofreshInterventionsTable th:nth-child(8){width:9%}
 #app .ofreshInterventionsTable th:nth-child(9){width:8%}
-#app .ofreshInterventionsTable th:nth-child(10){width:8%}
+#app .ofreshInterventionsTable th:nth-child(1){width:6%}
+#app .ofreshInterventionsTable th:nth-child(2){width:10%}
+#app .ofreshInterventionsTable th:nth-child(3){width:10%}
+#app .ofreshInterventionsTable th:nth-child(4){width:8%}
+#app .ofreshInterventionsTable th:nth-child(5){width:9%}
+#app .ofreshInterventionsTable th:nth-child(6){width:14%}
+#app .ofreshInterventionsTable th:nth-child(7){width:7%}
+#app .ofreshInterventionsTable th:nth-child(8){width:8%}
+#app .ofreshInterventionsTable th:nth-child(9){width:7%}
+#app .ofreshInterventionsTable th:nth-child(10){width:7%}
+#app .ofreshInterventionsTable th:nth-child(11){width:14%}
+#app .ofreshInterventionsTable tbody tr{height:auto!important;min-height:0!important}
+#app .ofreshInterventionsTable tbody td{height:auto!important;min-height:0!important}
 #app .ofreshInterventionsTable td:nth-child(10) a{display:inline-block;margin:0 0 3px;white-space:normal}
+#app .ofreshInterventionsTable td:nth-child(11) button{font-size:10px!important;padding:5px 7px!important;white-space:normal!important}
 @media(max-width:1100px){#app .ofreshInterventionsTable th,#app .ofreshInterventionsTable td{font-size:10px!important;padding:6px 4px!important}}
 .ofreshResourceBackdrop{position:fixed;inset:0;background:rgba(20,35,31,.12);z-index:19000;display:flex;justify-content:flex-end;align-items:flex-start;padding:76px 16px;box-sizing:border-box}.ofreshResourcePanel{box-sizing:border-box;width:min(360px,calc(100vw - 32px));max-width:100%;background:#fff;border:1px solid #dce5e2;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.16);padding:15px;color:#20312e}
 .ofreshResourceHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.ofreshResourceHead strong{font-size:14px}.ofreshResourceClose{border:0;background:#f2f6f4;border-radius:8px;width:30px;height:30px;font-size:20px;cursor:pointer;color:#52635d}
