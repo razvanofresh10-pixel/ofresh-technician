@@ -1111,8 +1111,12 @@ function mergeClientDataFromLoadedSheets(){
 
 async function loadAdminDashboard(background=true){
   const dashboardStarted=performance.now();
+  let dashboardTimeout=null;
   try{
-    const data = await api({action:"dashboardData"});
+    // Fail visibly instead of leaving the dashboard loading placeholder forever.
+    const request=api({action:"dashboardData"});
+    const timeout=new Promise((_,reject)=>{dashboardTimeout=setTimeout(()=>reject(new Error("Dashboard-ul nu a primit raspuns de la Supabase in 15 secunde. Verifica reteaua si reincarca.")),15000);});
+    const data = await Promise.race([request,timeout]);
     if(!data || data.success===false) throw new Error(data?.error || "Nu am putut incarca datele Dashboard-ului.");
     // Dashboard trimite doar ultimele 6 interventii. Daca istoricul complet
     // a fost deja incarcat, nu-l suprascriem cu acest rezumat.
@@ -1141,6 +1145,8 @@ async function loadAdminDashboard(background=true){
     }
     if(!background) msg(e.message || "Nu am putut incarca Dashboard-ul.",false);
     return false;
+  }finally{
+    if(dashboardTimeout)clearTimeout(dashboardTimeout);
   }
 }
 
@@ -6038,7 +6044,7 @@ window.addEventListener("error",function(ev){
   },1800);
 })();
 </script>
-</body></html>
+
 <style id="ofresh-final-dashboard-map">
 /* Final dashboard layout: no duplicate module cards above the map. */
 .dashboardV36{gap:12px}
@@ -6240,3 +6246,4 @@ body.ofreshAccess .accessVisualFinal::before, body.ofreshAccess .accessVisualFin
 .ofreshResourceHealthy{color:#16846e;font-weight:700;font-size:11px}.ofreshResourceAlert{display:block;font-size:11px;padding:8px 9px;border-radius:8px;background:#fff7e8;color:#93610b}.ofreshResourceAlert.upgrade{background:#fff0e4;color:#a65317}.ofreshResourceAlert.critical{background:#fff0f0;color:#b52f2f}.ofreshResourceRetry{margin-top:8px;border:1px solid #cbd9d4;background:#f7faf8;border-radius:7px;padding:7px 10px;color:#245e50;cursor:pointer;font-size:11px}.ofreshResourceNote{font-size:10px;color:#87938f;margin-top:10px;line-height:1.5}.ofreshResourceUsageLink{display:inline-block;margin-top:8px;color:#187e69;font-size:11px;font-weight:700;text-decoration:none}.ofreshResourceUsageLink:hover{text-decoration:underline}
 @media(max-width:700px){.ofreshResourceIndicator{font-size:0;padding:8px}.ofreshResourceIndicator .ofreshResourceLabel{display:none}.ofreshResourceBackdrop{padding:65px 12px}}
 </style>
+</body></html>
