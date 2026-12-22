@@ -3991,6 +3991,23 @@ function openIntervention(existing={}){
     console.info("[OFRESH PERF] intervention form ready",Math.round(performance.now()-interventionOpenAt),"ms; clients",source.length);
   };
   requestAnimationFrame(()=>setTimeout(populateClientSelect,0));
+
+  // Independent mobile action dock: rendered as a body-level fixed layer so
+  // legacy modal footer/theme rules cannot hide the Save action.
+  document.getElementById("ofreshInterventionActionDock")?.remove();
+  const actionDock=document.createElement("div");
+  actionDock.id="ofreshInterventionActionDock";
+  actionDock.style.cssText="position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:2147483647!important;display:flex!important;gap:10px!important;padding:12px 14px calc(12px + env(safe-area-inset-bottom))!important;background:#fff!important;border-top:1px solid #dce5e2!important;box-sizing:border-box!important;width:100vw!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important";
+  const dockCancel=document.createElement("button");
+  dockCancel.type="button";dockCancel.textContent="Anuleaza";
+  dockCancel.style.cssText="display:inline-flex!important;flex:1 1 0!important;min-width:0!important;min-height:56px!important;align-items:center!important;justify-content:center!important;border:1px solid #d4dfdc!important;border-radius:12px!important;background:#fff!important;color:#263b36!important;font-size:16px!important;font-weight:700!important";
+  dockCancel.addEventListener("click",()=>{actionDock.remove();closeModal();});
+  const dockSave=document.createElement("button");
+  dockSave.type="button";dockSave.textContent="Salveaza interventia";
+  dockSave.style.cssText="display:inline-flex!important;flex:1 1 0!important;min-width:0!important;min-height:56px!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:12px!important;background:#159879!important;color:#fff!important;font-size:16px!important;font-weight:800!important";
+  dockSave.addEventListener("click",async()=>{dockSave.disabled=true;dockSave.textContent="Se salveaza...";try{await saveIntervention();}finally{if(!document.getElementById("modalRoot")?.innerHTML)actionDock.remove();else{dockSave.disabled=false;dockSave.textContent="Salveaza interventia";}}});
+  actionDock.append(dockCancel,dockSave);
+  document.body.appendChild(actionDock);
 }
 
 function showSelectedMachineCorrection(){
