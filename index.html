@@ -2915,6 +2915,30 @@ async function openMaintenancePVFromHistory(interventionId){
   }catch(e){if(popup&&!popup.closed)popup.close();console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
 }
 
+async function ensureMainMaintenancePVStatus(rows){
+  const cache=window.__ofreshMainMaintenancePVCache||(window.__ofreshMainMaintenancePVCache=new Map());
+  if(window.__ofreshMainMaintenancePVStatusPromise)return window.__ofreshMainMaintenancePVStatusPromise;
+  const candidates=(rows||[]).filter(row=>{
+    const id=String(row["ID Interventie"]||row["ID interventie"]||row.ID||row.id||"").trim();
+    if(!id||cache.has(id))return false;
+    const machine=machineFor(row)||{};
+    const category=[machineEquipmentType(machine),machineType(machine),machine?.Producator||"",machine?.Model||"",row["Categorie aparat"]||row.categorie_aparat||""].join(" ").toLowerCase();
+    return /aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(category)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(category);
+  });
+  if(!candidates.length)return;
+  window.__ofreshMainMaintenancePVStatusPromise=(async()=>{
+    for(let start=0;start<candidates.length;start+=5){
+      await Promise.all(candidates.slice(start,start+5).map(async row=>{
+        const id=String(row["ID Interventie"]||row["ID interventie"]||row.ID||row.id||"").trim();
+        try{const response=await api({action:"getPV",interventionId:id});cache.set(id,response?.success===true&&response.pv?.signed_url?response.pv:null);}
+        catch(error){console.warn("[OFRESH MAIN PV STATUS]",id,error);cache.set(id,null);}
+      }));
+    }
+    if(document.querySelector(".ofreshInterventionsTable"))interventionsPage();
+  })().finally(()=>{window.__ofreshMainMaintenancePVStatusPromise=null;});
+  return window.__ofreshMainMaintenancePVStatusPromise;
+}
+
 function interventionsPage(){
  const interventionsLoaded=typeof ofreshLoadedSheets!=="undefined" && ofreshLoadedSheets.has("Interventii");
  const rows=(Array.isArray(db.Interventii)?db.Interventii:[]).filter(matches);
@@ -2973,6 +2997,7 @@ function interventionsPage(){
  const historyPages=Math.max(1,Math.ceil(sorted.length/OFRESH_PAGE_SIZE));
  ofreshInterventionPage=Math.min(ofreshInterventionPage,historyPages-1);
  const visibleHistory=sorted.slice(ofreshInterventionPage*OFRESH_PAGE_SIZE,(ofreshInterventionPage+1)*OFRESH_PAGE_SIZE);
+ if(!window.__ofreshMainMaintenancePVStatusPromise)setTimeout(()=>ensureMainMaintenancePVStatus(visibleHistory),0);
  document.getElementById("app").innerHTML=pageHero("SERVICE","Interventii Purificatoare","Istoricul lucrarilor si interventiilor tehnice",`<button class="primaryButton" onclick="openIntervention()">+ Inregistreaza interventie</button>`)+
  `<section class="panel"><div class="panelHeader"><div><h3>Istoric interventii purificatoare</h3><p>${sorted.length} interventii</p></div><button class="secondaryButton" onclick="exportInvoice()">Export De facturat</button></div>${sorted.length?`<div class="tableWrap"><table class="table ofreshInterventionsTable"><thead><tr><th>Data</th><th>Aparat</th><th>Client</th><th>Tehnician</th><th>Tip interventie</th><th>Operatiuni</th><th>Filtru</th><th>Urmatoarea interventie</th><th>Facturare</th><th>Fotografii</th><th>Proces verbal</th></tr></thead><tbody>${visibleHistory.map(i=>{
    const m=machineFor(i), bill=i.deFacturat===true||i.solicitareClient===true||String(i["De facturat"]||"").toUpperCase()==="DA";
@@ -2984,7 +3009,7 @@ function interventionsPage(){
    const machineCategoryText=[m?machineEquipmentType(m):"",m?machineType(m):"",m?.Producator||"",m?.Model||"",i["Categorie aparat"]||i.categorie_aparat||""].join(" ").toLowerCase();
    const waterVisit=/aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(machineCategoryText)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(machineCategoryText);
    const pvIdAttr=JSON.stringify(id);
-   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Deschide proces verbal</button>`:"-"}</td></tr>`;
+   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit&&id&&window.__ofreshMainMaintenancePVCache?.get(String(id))?.signed_url?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Deschide proces verbal</button>`:"-"}</td></tr>`;
  }).join("")}</tbody></table></div>${ofreshPager("changeInterventionPage",ofreshInterventionPage,sorted.length)}`:(!interventionsLoaded?'<div class="emptyState">Se incarca istoricul interventiilor...</div>':'<div class="emptyState">Nu exista interventii inregistrate.</div>')}</section>`;
 }
 function filtersPage(){
