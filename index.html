@@ -2918,12 +2918,11 @@ async function openMaintenancePVFromHistory(interventionId){
 async function ensureMainMaintenancePVStatus(rows){
   const cache=window.__ofreshMainMaintenancePVCache||(window.__ofreshMainMaintenancePVCache=new Map());
   if(window.__ofreshMainMaintenancePVStatusPromise)return window.__ofreshMainMaintenancePVStatusPromise;
+  // Verificam fiecare interventie vizibila direct in registrul PV.
+  // Un PV existent este singurul criteriu de afisare; nu depindem de potrivirea aparatului.
   const candidates=(rows||[]).filter(row=>{
     const id=String(row["ID Interventie"]||row["ID interventie"]||row.ID||row.id||"").trim();
-    if(!id||cache.has(id))return false;
-    const machine=machineFor(row)||{};
-    const category=[machineEquipmentType(machine),machineType(machine),machine?.Producator||"",machine?.Model||"",row["Categorie aparat"]||row.categorie_aparat||""].join(" ").toLowerCase();
-    return /aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(category)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(category);
+    return !!id&&!cache.has(id);
   });
   if(!candidates.length)return;
   window.__ofreshMainMaintenancePVStatusPromise=(async()=>{
@@ -3006,8 +3005,8 @@ function interventionsPage(){
    const linked=[...(photoMap.get(id)||[]),...inlinePhotos(i)].filter((x,n,a)=>a.findIndex(y=>y.url===x.url)===n);
    const apparatus=norm(i.aparat||i.Aparat||i["ID Aparat"]||i["Cod OFRESH"]||i["Serie Aparat"]|| (m?(m["Cod OFRESH"]||m["Producator"]+" "+m["Model"]+" - "+(m["Serie Aparat"]||"")):""));
    const operations=Array.isArray(i.operatiuni)?i.operatiuni.join(", "):i.operatiuni||i["Operatiuni efectuate"]||"";
-   const machineCategoryText=[m?machineEquipmentType(m):"",m?machineType(m):"",m?.Producator||"",m?.Model||"",i["Categorie aparat"]||i.categorie_aparat||""].join(" ").toLowerCase();
-   const waterVisit=/aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(machineCategoryText)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(machineCategoryText);
+   // PV-ul este returnat doar daca exista document salvat; API-ul nu creeaza PV pentru espresso/filler.
+   const waterVisit=true;
    const pvIdAttr=JSON.stringify(id);
    return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit&&id&&window.__ofreshMainMaintenancePVCache?.get(String(id))?.signed_url?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Deschide proces verbal</button>`:"-"}</td></tr>`;
  }).join("")}</tbody></table></div>${ofreshPager("changeInterventionPage",ofreshInterventionPage,sorted.length)}`:(!interventionsLoaded?'<div class="emptyState">Se incarca istoricul interventiilor...</div>':'<div class="emptyState">Nu exista interventii inregistrate.</div>')}</section>`;
