@@ -3805,69 +3805,79 @@ async function saveMaintenancePV(){
     const logo=cfreshLogoDataUri();
     const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
     const opsHtml=operations.length?operations.map((x,i)=>'<tr><td style="width:38px;padding:9px 10px;border-bottom:1px solid #dce5e2;text-align:center;color:#16836d;font-weight:700">'+(i+1)+'</td><td style="padding:9px 10px;border-bottom:1px solid #dce5e2">'+pvEscape(x)+'</td></tr>').join(""):'<tr><td colspan="2" style="padding:10px">Nu au fost bifate operatiuni.</td></tr>';
-    const page=document.createElement("div");
-    page.style.cssText="position:fixed;left:0;top:0;z-index:1;pointer-events:none;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55";
-    page.innerHTML=`
-      <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding-bottom:16px;border-bottom:3px double #555">
-        <div style="font-size:13px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
-        <div style="text-align:center"><img src="${logo}" style="width:108px;height:108px;object-fit:contain"></div>
-        <div style="font-size:13px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div>
-      </header>
-      <h1 style="font-size:21px;text-align:center;margin:34px 0 8px;letter-spacing:.25px">PROCES VERBAL DE MENTENANȚĂ</h1>
-      <div style="text-align:center;font-size:15px">Nr. P.V. __PVNUMBER__</div>
-      <div style="text-align:center;font-size:15px;margin-top:5px">Încheiat astăzi __DATE__</div>
-      <section style="margin-top:42px;text-align:justify;line-height:1.8">
-        <p>Între: <b>__CLIENT__</b>, reprezentată de <b>__REP__</b>, având funcția de __ROLE__, în calitate de client,</p>
-        <p>Și S.C. Vending Zone S.R.L., reprezentată de <b>__TECH__</b>, având funcția de tehnician, în calitate de prestator, s-a procedat la efectuarea lucrărilor de mentenanță asupra aparatului menționat mai jos.</p>
-      </section>
-      <section style="margin-top:24px;line-height:1.8">
-        <p><b>Locația intervenției:</b> __ADDRESS__</p>
-        <p><b>Aparat:</b> __MODEL__ &nbsp;&nbsp; <b>Serie:</b> __SERIAL__</p>
-        <p><b>Data intervenției:</b> __DATE__ &nbsp;&nbsp; <b>Tehnician:</b> __TECH__</p>
-      </section>
-      <section style="margin-top:24px">
-        <p style="font-weight:700;margin-bottom:8px">Operațiuni de mentenanță efectuate:</p>
-        <table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5">__OPS__</table>
-      </section>
-      <p style="margin-top:42px;text-align:justify;line-height:1.8">Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi __DATE__ în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.</p>
-      <section style="display:flex;gap:48px;margin-top:48px;text-align:center;align-items:flex-start">
-        <div style="flex:1"><div style="font-weight:700">Am confirmat efectuarea lucrărilor</div><div style="margin-top:8px">__TECH__</div><img src="__TECHSIG__" style="width:220px;height:100px;object-fit:contain;margin-top:6px"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura tehnicianului</div></div>
-        <div style="flex:1"><div style="font-weight:700">Am recepționat lucrările</div><div style="margin-top:8px">__REP__</div><img src="__CLIENTSIG__" style="width:220px;height:100px;object-fit:contain;margin-top:6px"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura reprezentantului clientului</div></div>
-      </section>
-      <div style="position:absolute;bottom:18px;left:62px;right:62px;border-top:1px solid #bbb;padding-top:7px;text-align:center;color:#555;font-size:11px">__PVNUMBER__ • Proces verbal de mentenanță</div>
-    `;
-    page.innerHTML=page.innerHTML.replaceAll("__PVNUMBER__",pvEscape(p.pvNumber)).replaceAll("__DATE__",pvEscape(date)).replaceAll("__CLIENT__",pvEscape(client)).replaceAll("__REP__",pvEscape(rep)).replaceAll("__ROLE__",pvEscape(role)).replaceAll("__TECH__",pvEscape(tech)).replaceAll("__ADDRESS__",pvEscape(address||"—")).replaceAll("__MODEL__",pvEscape(model||"Aparat de apă")).replaceAll("__SERIAL__",pvEscape(serial||"—")).replace("__OPS__",opsHtml).replace("__TECHSIG__",document.getElementById("pvTechnicianSignature").toDataURL("image/png")).replace("__CLIENTSIG__",document.getElementById("pvCustomerSignature").toDataURL("image/png"));
-    document.body.appendChild(page);
-    const logoImage=page.querySelector("header img");
-    if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla CFresh nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
-    let canvas;
-    try{
-      // html2canvas returns a white page when its target is outside the viewport.
-      canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:Math.max(794,window.innerWidth),windowHeight:Math.max(1123,page.scrollHeight),scrollX:0,scrollY:0,onclone:clonedDocument=>{const overlay=clonedDocument.getElementById("modalRoot");if(overlay)overlay.style.display="none";}});
-    }finally{
-      if(page.isConnected)document.body.removeChild(page);
-    }
-    // Never upload a blank PDF: require actual non-white text/logo/signature pixels.
-    const pixels=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
-    let visiblePixels=0;
-    for(let i=0;i<pixels.length;i+=16){if(pixels[i]<238||pixels[i+1]<238||pixels[i+2]<238){visiblePixels++;if(visiblePixels>100)break;}}
-    if(visiblePixels<=100)throw new Error("PDF-ul a iesit alb. Nu l-am salvat; reincearca generarea procesului verbal.");
+    // Generare PDF nativ jsPDF: fara capturi HTML/canvas, care pot produce pagini albe.
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
-    // Paginated A4 export: keep every maintenance operation and both signatures in the PDF.
-    const pageWidth=190,pageHeight=281;
-    const pxPerPage=Math.floor(canvas.width*pageHeight/pageWidth);
-    let offsetY=0,pageNo=0;
-    while(offsetY<canvas.height){
-      const sliceHeight=Math.min(pxPerPage,canvas.height-offsetY);
-      const slice=document.createElement("canvas");
-      slice.width=canvas.width;slice.height=sliceHeight;
-      slice.getContext("2d").drawImage(canvas,0,offsetY,canvas.width,sliceHeight,0,0,canvas.width,sliceHeight);
-      const sliceData=slice.toDataURL("image/jpeg",0.84);
-      const renderedHeight=sliceHeight*pageWidth/canvas.width;
-      if(pageNo>0)pdf.addPage();
-      pdf.addImage(sliceData,"JPEG",10,8,pageWidth,renderedHeight);
-      offsetY+=sliceHeight;pageNo++;
-    }
+    const W=210,H=297,L=18,R=18,CW=W-L-R;
+    let y=18,pageNo=1;
+    const addFooter=()=>{
+      pdf.setDrawColor(185,195,190);pdf.setLineWidth(.25);pdf.line(L,H-14,W-R,H-14);
+      pdf.setFont("helvetica","normal");pdf.setFontSize(8);pdf.setTextColor(95,105,100);
+      pdf.text(String(p.pvNumber||"" )+" • Proces verbal de mentenanță",W/2,H-9,{align:"center"});
+      pdf.text(String(pageNo),W-R,H-9,{align:"right"});
+    };
+    const newPage=()=>{addFooter();pdf.addPage();pageNo++;y=18;};
+    const need=(h)=>{if(y+h>H-22)newPage();};
+    const lineText=(label,value)=>{
+      const prefix=label?label+": ":"";
+      pdf.setFont("helvetica","bold");pdf.setFontSize(10.5);
+      const labelW=pdf.getTextWidth(prefix);
+      pdf.setFont("helvetica","normal");
+      const lines=pdf.splitTextToSize(String(value||"—"),CW-labelW);
+      need(lines.length*5.2+2);
+      pdf.setFont("helvetica","bold");pdf.text(prefix,L,y);
+      pdf.setFont("helvetica","normal");pdf.text(lines,L+labelW,y);
+      y+=lines.length*5.2+2;
+    };
+    const paragraph=(value,size=10.5)=>{
+      pdf.setFont("helvetica","normal");pdf.setFontSize(size);
+      const lines=pdf.splitTextToSize(String(value||""),CW);
+      need(lines.length*5.1+3);pdf.text(lines,L,y,{maxWidth:CW,lineHeightFactor:1.35});
+      y+=lines.length*5.1+3;
+    };
+    // Convertim sigla SVG la PNG folosind canvas doar pentru imagine, nu pentru pagina PDF.
+    const logoPng=await new Promise((resolve,reject)=>{
+      const img=new Image();img.onload=()=>{try{const c=document.createElement("canvas");c.width=512;c.height=512;const cx=c.getContext("2d");cx.clearRect(0,0,512,512);cx.drawImage(img,0,0,512,512);resolve(c.toDataURL("image/png"));}catch(e){reject(e);}};
+      img.onerror=()=>reject(new Error("Sigla nu s-a putut pregati pentru PDF."));img.src=logo;
+    });
+    pdf.setFont("helvetica","normal");pdf.setFontSize(9);pdf.setTextColor(35,45,42);
+    pdf.text(["S.C. Vending Zone S.R.L.","+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"],L,22);
+    pdf.addImage(logoPng,"PNG",W/2-15,10,30,30);
+    pdf.text(["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"],W-R,22,{align:"right"});
+    pdf.setDrawColor(65,75,70);pdf.setLineWidth(.7);pdf.line(L,44,W-R,44);
+    y=57;pdf.setFont("helvetica","bold");pdf.setFontSize(16);pdf.setTextColor(20,35,30);
+    pdf.text("PROCES VERBAL DE MENTENANȚĂ",W/2,y,{align:"center"});y+=9;
+    pdf.setFont("helvetica","normal");pdf.setFontSize(10.5);
+    pdf.text("Nr. P.V. "+String(p.pvNumber||""),W/2,y,{align:"center"});y+=6;
+    pdf.text("Încheiat astăzi "+date,W/2,y,{align:"center"});y+=15;
+    paragraph("Între: "+client+", reprezentată de "+rep+", având funcția de "+role+", în calitate de client,");
+    paragraph("Și S.C. Vending Zone S.R.L., reprezentată de "+tech+", având funcția de tehnician, în calitate de prestator, s-a procedat la efectuarea lucrărilor de mentenanță asupra aparatului menționat mai jos.");
+    y+=4;lineText("Locația intervenției",address||"—");
+    lineText("Aparat",model||"Aparat de apă");
+    lineText("Serie",serial||"—");
+    lineText("Data intervenției",date);
+    lineText("Tehnician",tech);
+    y+=5;need(12);pdf.setFont("helvetica","bold");pdf.setFontSize(11);pdf.text("Operațiuni de mentenanță efectuate:",L,y);y+=7;
+    const rowH=8;
+    const drawOp=(n,op)=>{
+      const lines=pdf.splitTextToSize(String(op),CW-18);const h=Math.max(rowH,lines.length*5+4);need(h);
+      pdf.setDrawColor(215,225,220);pdf.setLineWidth(.2);pdf.rect(L,y,CW,h);
+      pdf.setFont("helvetica","bold");pdf.setFontSize(9.5);pdf.setTextColor(22,131,109);pdf.text(String(n),L+5,y+5.4);
+      pdf.setFont("helvetica","normal");pdf.setTextColor(30,35,33);pdf.text(lines,L+16,y+5.4,{lineHeightFactor:1.2});y+=h;
+    };
+    if(operations.length)operations.forEach((op,i)=>drawOp(i+1,op));else drawOp(1,"Nu au fost bifate operațiuni.");
+    y+=9;paragraph("Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.");
+    need(58);y+=5;
+    const sigW=(CW-12)/2,sigY=y;
+    pdf.setFont("helvetica","bold");pdf.setFontSize(9.5);pdf.text("Am confirmat efectuarea lucrărilor",L+sigW/2,sigY,{align:"center"});
+    pdf.text("Am recepționat lucrările",L+sigW+12+sigW/2,sigY,{align:"center"});
+    pdf.setFont("helvetica","normal");pdf.setFontSize(9);pdf.text(tech,L+sigW/2,sigY+6,{align:"center"});pdf.text(rep,L+sigW+12+sigW/2,sigY+6,{align:"center"});
+    const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
+    const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
+    pdf.addImage(techSig,"PNG",L+8,sigY+8,sigW-16,25);
+    pdf.addImage(clientSig,"PNG",L+sigW+20,sigY+8,sigW-16,25);
+    pdf.setDrawColor(75,85,80);pdf.line(L+5,sigY+35,L+sigW-5,sigY+35);pdf.line(L+sigW+17,sigY+35,W-R-5,sigY+35);
+    pdf.setFontSize(8.5);pdf.text("Semnătura tehnicianului",L+sigW/2,sigY+40,{align:"center"});pdf.text("Semnătura reprezentantului clientului",L+sigW+12+sigW/2,sigY+40,{align:"center"});
+    addFooter();
     const pdfDataUri=pdf.output("datauristring");
     const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
     if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
