@@ -4177,6 +4177,14 @@ async function openMaintenancePV(pending,m,clientName,technician){
     '<div><b>Am confirmat efectuarea lucrărilor</b><br>'+pvEscape(technician)+'<canvas id="pvTechnicianSignature" width="600" height="180" style="display:block;width:100%;height:100px;border:1px solid #888;background:#fff;touch-action:none;margin-top:8px"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvTechnicianSignature\').getContext(\'2d\').clearRect(0,0,600,180)">Șterge semnătura</button><div style="border-top:1px solid #555;margin-top:5px;padding-top:4px">Semnătura tehnicianului</div></div>'+
     '<div><b>Am recepționat lucrările</b><br><span id="pvCustomerNamePreview">Reprezentant client</span><canvas id="pvCustomerSignature" width="600" height="180" style="display:block;width:100%;height:100px;border:1px solid #888;background:#fff;touch-action:none;margin-top:8px"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvCustomerSignature\').getContext(\'2d\').clearRect(0,0,600,180)">Șterge semnătura</button><div style="border-top:1px solid #555;margin-top:5px;padding-top:4px">Semnătura clientului</div></div></div></div>';
   modal("Previzualizare proces verbal",body,"Generează și salvează PDF","saveMaintenancePV()");
+  // Use the same full-screen isolated dialog shell as the technician intervention form.
+  // Without these classes the generic modal leaves the app visible behind the PV and its footer can be pushed off-screen.
+  const pvBackdrop=document.querySelector("#modalRoot .modalBackdrop");
+  const pvDialog=document.querySelector("#modalRoot .modal");
+  if(pvBackdrop)pvBackdrop.classList.add("ofreshInterventionModal");
+  if(pvDialog)pvDialog.classList.add("ofreshInterventionDialog");
+  const pvSaveButton=document.getElementById("modalSaveBtn");
+  if(pvSaveButton){pvSaveButton.style.display="inline-flex";pvSaveButton.style.visibility="visible";pvSaveButton.style.opacity="1";pvSaveButton.style.minHeight="54px";pvSaveButton.textContent="Generează și salvează PDF";}
   pvSignatureCanvas("pvCustomerSignature");pvSignatureCanvas("pvTechnicianSignature");
   document.getElementById("pvRepresentative")?.addEventListener("input",e=>{const el=document.getElementById("pvCustomerNamePreview");if(el)el.textContent=e.target.value||"Reprezentant client";});
 }
