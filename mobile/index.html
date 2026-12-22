@@ -3735,10 +3735,10 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const pvSaveButton=document.getElementById("modalSaveBtn");
   if(pvSaveButton){pvSaveButton.style.display="inline-flex";pvSaveButton.style.visibility="visible";pvSaveButton.style.opacity="1";pvSaveButton.style.minHeight="54px";pvSaveButton.textContent="Generează și salvează PDF";}
   const pvRoot=document.getElementById("modalRoot");
-  const pvBackdrop=pvRoot?.querySelector(".modalBackdrop");
+  const pvBackdropRoot=pvRoot?.querySelector(".modalBackdrop");
   const pvDialog=pvRoot?.querySelector(".modal");
   if(pvRoot)pvRoot.style.cssText="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;z-index:2147483647!important;display:block!important;background:#fff!important;overflow:hidden!important;pointer-events:auto!important";
-  if(pvBackdrop)pvBackdrop.style.cssText="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;padding:0!important;margin:0!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;background:#fff!important;opacity:1!important;overflow:hidden!important;z-index:2147483647!important";
+  if(pvBackdropRoot)pvBackdropRoot.style.cssText="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;padding:0!important;margin:0!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;background:#fff!important;opacity:1!important;overflow:hidden!important;z-index:2147483647!important";
   if(pvDialog)pvDialog.style.cssText="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;background:#fff!important;box-shadow:none!important";
   const pvBody=pvDialog?.querySelector(".modalBody");
   if(pvBody)pvBody.style.cssText="flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding:14px!important;-webkit-overflow-scrolling:touch!important";
