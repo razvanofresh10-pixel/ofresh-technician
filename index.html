@@ -1203,6 +1203,18 @@ async function ensureAdminSheetList(names){
 async function ensureAdminModuleSheets(page, token){
   const required=adminSheetsForModule(page);
   await ensureAdminSheetList(required);
+  // Reincarca istoricul interventiilor la fiecare intrare in modul.
+  // Interventiile salvate din aplicatia Service pot aparea dupa ce lista a fost
+  // deja memorata in sesiunea principala; nu folosim lista veche din cache.
+  if(page==="interventii" && token===ofreshNavigationToken){
+    const fresh=await api({action:"readSheets",sheets:JSON.stringify(["Interventii"])});
+    if(!fresh || fresh.success===false) throw new Error(fresh?.error || "Nu am putut actualiza istoricul interventiilor.");
+    db.Interventii=Array.isArray(fresh.Interventii)?fresh.Interventii:[];
+    ofreshLoadedSheets.add("Interventii");
+    window.__ofreshMainMaintenancePVCache=new Map();
+    window.__ofreshMainMaintenancePVStatusPromise=null;
+    saveCachedData();
+  }
   return token===ofreshNavigationToken;
 }
 
