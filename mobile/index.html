@@ -3946,10 +3946,21 @@ async function saveIntervention(){
       if(oldLocal)Object.assign(oldLocal,filterLocal);else (db.Filtre||(db.Filtre=[])).push(filterLocal);
     }
     if(apparatusCategory==="Aparat de apa"){
-      // Deschide imediat PV-ul dupa salvarea interventiei; fotografiile se incarca in fundal.
+      // Afiseaza documentul inainte de orice incarcare foto; PV-ul nu asteapta reteaua.
+      window.__ofreshPendingIntervention=pending;
+      openMaintenancePV(pending,m,selectedClientName,technician);
+      const pvRoot=document.getElementById("modalRoot");
+      if(!pvRoot || !pvRoot.querySelector(".modalBackdrop") || !pvRoot.querySelector(".modal")){
+        throw new Error("Interventia a fost salvata, dar fereastra PV nu s-a putut deschide. Reincarca aplicatia; interventia nu trebuie introdusa din nou.");
+      }
+      pvRoot.style.setProperty("display","block","important");
+      pvRoot.style.setProperty("visibility","visible","important");
+      pvRoot.style.setProperty("opacity","1","important");
+      pvRoot.style.setProperty("pointer-events","auto","important");
+      // Porneste uploadul fotografiilor numai dupa ce fereastra PV este deja in pagina.
       pending.photoUploadPromise=(async()=>{
         for(let i=0;i<photosToUpload.length;i++){
-          msg("Procesul verbal este disponibil. Se incarca fotografia "+(i+1)+" din "+photosToUpload.length+"...",true);
+          msg("PV-ul este deschis. Se incarca fotografia "+(i+1)+" din "+photosToUpload.length+"...",true);
           await uploadInterventionPhotoFile(photosToUpload[i],photoMeta,pending.photoIndex);
           pending.photoIndex++;
         }
@@ -3960,8 +3971,7 @@ async function saveIntervention(){
         window.__ofreshPendingIntervention=pending;
         return false;
       });
-      openMaintenancePV(pending,m,selectedClientName,technician);
-      msg("Interventia este salvata. Procesul verbal este deschis; fotografiile continua sa se incarce in fundal.",true);
+      msg("Interventia este salvata. Procesul verbal este deschis.",true);
       return;
     }
     for(let i=0;i<photosToUpload.length;i++){
