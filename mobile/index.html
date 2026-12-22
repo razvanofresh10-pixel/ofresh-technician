@@ -3843,7 +3843,7 @@ async function saveMaintenancePV(){
     let canvas;
     try{
       // html2canvas returns a white page when its target is outside the viewport.
-      canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:Math.max(794,window.innerWidth),windowHeight:Math.max(1123,page.scrollHeight),scrollX:0,scrollY:0});
+      canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:Math.max(794,window.innerWidth),windowHeight:Math.max(1123,page.scrollHeight),scrollX:0,scrollY:0,onclone:clonedDocument=>{const overlay=clonedDocument.getElementById("modalRoot");if(overlay)overlay.style.display="none";}});
     }finally{
       if(page.isConnected)document.body.removeChild(page);
     }
