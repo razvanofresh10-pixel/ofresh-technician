@@ -2369,6 +2369,29 @@ function commercialPhotoLinks(i){
   Object.keys(i||{}).filter(k=>/(fotografii|fotografie|poze|poza|photos?|image.?urls?)/i.test(k)).forEach(k=>add(i[k]));
   return found;
 }
+async function ensureCommercialMaintenancePVStatus(rows){
+  const cache=window.__ofreshMaintenancePVCache||(window.__ofreshMaintenancePVCache=new Map());
+  if(window.__ofreshMaintenancePVStatusPromise)return window.__ofreshMaintenancePVStatusPromise;
+  const candidates=(rows||[]).filter(row=>{
+    const id=String(row["ID Interventie"]||row["ID interventie"]||row.ID||row.id||"").trim();
+    if(!id||cache.has(id))return false;
+    const machine=commercialMachineForIntervention(row)||{};
+    const category=[machineEquipmentType(machine),machineType(machine),machine.Producator||"",machine.Model||"",row["Categorie aparat"]||row.categorie_aparat||""].join(" ").toLowerCase();
+    return /aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(category)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(category);
+  });
+  if(!candidates.length)return;
+  window.__ofreshMaintenancePVStatusPromise=(async()=>{
+    for(let start=0;start<candidates.length;start+=5){
+      await Promise.all(candidates.slice(start,start+5).map(async row=>{
+        const id=String(row["ID Interventie"]||row["ID interventie"]||row.ID||row.id||"").trim();
+        try{const response=await api({action:"getPV",interventionId:id});cache.set(id,response?.success===true&&response.pv?.signed_url?response.pv:null);}
+        catch(error){console.warn("[OFRESH PV STATUS]",id,error);cache.set(id,null);}
+      }));
+    }
+    if(commercialTab==="interventii")commercialPage();
+  })().finally(()=>{window.__ofreshMaintenancePVStatusPromise=null;});
+  return window.__ofreshMaintenancePVStatusPromise;
+}
 async function commercialMaintenancePVLinks(rows){
   const links=new Map();
   const candidates=(rows||[]).filter(row=>{
@@ -2392,6 +2415,7 @@ async function commercialMaintenancePVLinks(rows){
 
 function commercialInterventions(){
   const rows=commercialInterventionRows();
+  if(!window.__ofreshMaintenancePVStatusPromise)setTimeout(()=>ensureCommercialMaintenancePVStatus(rows),0);
   const val=(row,...keys)=>{for(const key of keys){const v=row?.[key];if(v!==undefined&&v!==null&&String(v).trim()!=="")return Array.isArray(v)?v.join(", "):String(v);}return "";};
   return `<section class="panel">
     <div class="panelHeader"><div><h3>Istoric interventii purificatoare</h3><p>Istoricul complet al interventiilor din portofoliul Comercial. Doar vizualizare.</p></div><span class="countBadge">${rows.length} INTERVENTII</span></div>
@@ -2400,7 +2424,7 @@ function commercialInterventions(){
       <select class="search" style="width:180px" onchange="commercialCounty=this.value;commercialPage()"><option value="">Toate judetele</option>${commercialCounties().map(j=>`<option value="${esc(j)}" ${normalizeCounty(j)===normalizeCounty(commercialCounty)?'selected':''}>${esc(j)}</option>`).join("")}</select>
       <button class="secondaryButton" onclick="commercialClearFilters()">Sterge filtrele</button>
     </div></div>
-    ${rows.length?`<div class="tableWrap" style="overflow-x:auto"><table class="commercialInterventionsTable"><thead><tr><th>Data</th><th>ID interventie</th><th>Client</th><th>Locatie / adresa</th><th>Aparat</th><th>ID aparat</th><th>Tehnician</th><th>Tip interventie</th><th>Operatiuni efectuate</th><th>Fotografii</th><th>Proces verbal</th><th>Detalii suplimentare</th></tr></thead><tbody>${rows.map(i=>{const bill=String(val(i,"De facturat","deFacturat")).toUpperCase()==="DA"||i.deFacturat===true;const photos=commercialPhotoLinks(i);const machine=commercialMachineForIntervention(i);const machineCategoryText=[machineEquipmentType(machine),machineType(machine),machine?.Producator||"",machine?.Model||"",val(i,"Categorie aparat","categorie_aparat")].join(" ").toLowerCase();const waterVisit=/aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(machineCategoryText)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(machineCategoryText);const interventionId=val(i,"ID Interventie","ID interventie","ID","id");const loc=commercialFindLocationForMachine(machine);const photoMeta=Array.isArray(i.FotografiiDetalii)?i.FotografiiDetalii:[];const photoLinks=photos.map((url,n)=>{const meta=photoMeta[n]||{};const stamp=val(meta,"Data si ora","Data","Timestamp","Created","Ora");return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Deschide poza${stamp?` (${esc(stamp)})`:""}</a>`}).join("<br>")||"-";return `<tr><td>${esc(val(i,"Data","data"))}</td><td>${esc(val(i,"ID Interventie","ID interventie","ID","id"))}</td><td>${esc(val(i,"Client","client","Locatie","locatie")||machineClient(machine))}</td><td>${esc(val(i,"Locatie","Adresa","adresa")||machine.Adresa||loc.Adresa||"")}</td><td><strong>${esc(val(i,"Aparat","aparat","Tip aparat")||machineType(machine))}</strong></td><td>${esc(val(i,"ID Aparat","aparatId"))}</td><td>${esc(val(i,"Tehnician","tehnician"))}</td><td>${esc(val(i,"Tip interventie","tipInterventie"))}</td><td style="white-space:normal;min-width:220px">${esc(val(i,"Operatiuni efectuate","Operatiuni","operatiuni"))}</td><td>${photoLinks}</td><td>${waterVisit&&interventionId?'<button type="button" class="secondaryButton" onclick=\'openMaintenancePVFromHistory('+JSON.stringify(interventionId)+')\'>Deschide proces verbal</button>':'-'}</td><td><div class="commercialExtraDetails">${val(i,"Piese schimbate","Piese schimbate ","Piese")?`<span><b>Piese:</b> ${esc(val(i,"Piese schimbate","Piese schimbate ","Piese"))}</span>`:""}${val(i,"Observatii","Observații","Observatii interventie")?`<span><b>Observatii:</b> ${esc(val(i,"Observatii","Observații","Observatii interventie"))}</span>`:""}${val(i,"Status","status")?`<span><b>Status:</b> ${esc(val(i,"Status","status"))}</span>`:""}${val(i,"Tip filtru","tipFiltru")?`<span><b>Tip filtru:</b> ${esc(val(i,"Tip filtru","tipFiltru"))}</span>`:""}${val(i,"Urmator schimb","Urmator schimb filtru")?`<span><b>Urmator schimb:</b> ${esc(val(i,"Urmator schimb","Urmator schimb filtru"))}</span>`:""}${val(i,"Urmatoarea interventie","urmatoareaInterventie")?`<span><b>Urmatoarea interventie:</b> ${esc(val(i,"Urmatoarea interventie","urmatoareaInterventie"))}</span>`:""}<span><b>De facturat:</b> <span class="billingBadge ${bill?"":"billingNo"}">${bill?"DA":"NU"}</span></span>${val(i,"Solicitare client","solicitareClient")?`<span><b>Solicitare:</b> ${esc(val(i,"Solicitare client","solicitareClient"))}</span>`:""}${val(i,"motivFacturare","Motiv facturare","Motiv facturare client")?`<span><b>Motiv facturare:</b> ${esc(val(i,"motivFacturare","Motiv facturare","Motiv facturare client"))}</span>`:""}</div></td></tr>`}).join("")}</tbody></table></div>`:'<div class="emptyState">Nu exista interventii pentru criteriile selectate.</div>'}
+    ${rows.length?`<div class="tableWrap" style="overflow-x:auto"><table class="commercialInterventionsTable"><thead><tr><th>Data</th><th>ID interventie</th><th>Client</th><th>Locatie / adresa</th><th>Aparat</th><th>ID aparat</th><th>Tehnician</th><th>Tip interventie</th><th>Operatiuni efectuate</th><th>Fotografii</th><th>Proces verbal</th><th>Detalii suplimentare</th></tr></thead><tbody>${rows.map(i=>{const bill=String(val(i,"De facturat","deFacturat")).toUpperCase()==="DA"||i.deFacturat===true;const photos=commercialPhotoLinks(i);const machine=commercialMachineForIntervention(i);const machineCategoryText=[machineEquipmentType(machine),machineType(machine),machine?.Producator||"",machine?.Model||"",val(i,"Categorie aparat","categorie_aparat")].join(" ").toLowerCase();const waterVisit=/aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(machineCategoryText)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(machineCategoryText);const interventionId=val(i,"ID Interventie","ID interventie","ID","id");const loc=commercialFindLocationForMachine(machine);const photoMeta=Array.isArray(i.FotografiiDetalii)?i.FotografiiDetalii:[];const photoLinks=photos.map((url,n)=>{const meta=photoMeta[n]||{};const stamp=val(meta,"Data si ora","Data","Timestamp","Created","Ora");return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Deschide poza${stamp?` (${esc(stamp)})`:""}</a>`}).join("<br>")||"-";return `<tr><td>${esc(val(i,"Data","data"))}</td><td>${esc(val(i,"ID Interventie","ID interventie","ID","id"))}</td><td>${esc(val(i,"Client","client","Locatie","locatie")||machineClient(machine))}</td><td>${esc(val(i,"Locatie","Adresa","adresa")||machine.Adresa||loc.Adresa||"")}</td><td><strong>${esc(val(i,"Aparat","aparat","Tip aparat")||machineType(machine))}</strong></td><td>${esc(val(i,"ID Aparat","aparatId"))}</td><td>${esc(val(i,"Tehnician","tehnician"))}</td><td>${esc(val(i,"Tip interventie","tipInterventie"))}</td><td style="white-space:normal;min-width:220px">${esc(val(i,"Operatiuni efectuate","Operatiuni","operatiuni"))}</td><td>${photoLinks}</td><td>${waterVisit&&interventionId&&window.__ofreshMaintenancePVCache?.get(String(interventionId))?.signed_url?'<button type="button" class="secondaryButton" onclick=\'openMaintenancePVFromHistory('+JSON.stringify(interventionId)+')\'>Deschide proces verbal</button>':'-'}</td><td><div class="commercialExtraDetails">${val(i,"Piese schimbate","Piese schimbate ","Piese")?`<span><b>Piese:</b> ${esc(val(i,"Piese schimbate","Piese schimbate ","Piese"))}</span>`:""}${val(i,"Observatii","Observații","Observatii interventie")?`<span><b>Observatii:</b> ${esc(val(i,"Observatii","Observații","Observatii interventie"))}</span>`:""}${val(i,"Status","status")?`<span><b>Status:</b> ${esc(val(i,"Status","status"))}</span>`:""}${val(i,"Tip filtru","tipFiltru")?`<span><b>Tip filtru:</b> ${esc(val(i,"Tip filtru","tipFiltru"))}</span>`:""}${val(i,"Urmator schimb","Urmator schimb filtru")?`<span><b>Urmator schimb:</b> ${esc(val(i,"Urmator schimb","Urmator schimb filtru"))}</span>`:""}${val(i,"Urmatoarea interventie","urmatoareaInterventie")?`<span><b>Urmatoarea interventie:</b> ${esc(val(i,"Urmatoarea interventie","urmatoareaInterventie"))}</span>`:""}<span><b>De facturat:</b> <span class="billingBadge ${bill?"":"billingNo"}">${bill?"DA":"NU"}</span></span>${val(i,"Solicitare client","solicitareClient")?`<span><b>Solicitare:</b> ${esc(val(i,"Solicitare client","solicitareClient"))}</span>`:""}${val(i,"motivFacturare","Motiv facturare","Motiv facturare client")?`<span><b>Motiv facturare:</b> ${esc(val(i,"motivFacturare","Motiv facturare","Motiv facturare client"))}</span>`:""}</div></td></tr>`}).join("")}</tbody></table></div>`:'<div class="emptyState">Nu exista interventii pentru criteriile selectate.</div>'}
   </section>`;
 }
 function commercialMachines(){
@@ -2875,16 +2899,20 @@ function commercialPage(){
 async function openMaintenancePVFromHistory(interventionId){
   const id=String(interventionId||"").trim();
   if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
+  const popup=window.open("about:blank","_blank");
+  if(popup){try{popup.opener=null;popup.document.write("<title>OFRESH - Proces verbal</title><p style='font:16px Arial;padding:24px'>Se incarca procesul verbal...</p>");}catch(e){}}
   try{
-    msg("Se verifica procesul verbal...",true);
+    msg("Se incarca procesul verbal...",true);
     const result=await api({action:"getPV",interventionId:id});
     if(!result||result.success!==true)throw new Error(result?.error||"Nu am putut verifica procesul verbal.");
     const pv=result.pv;
-    if(!pv){msg("Pentru aceasta interventie nu exista inca un proces verbal salvat.",false);return;}
-    const link=String(pv.signed_url||"");
-    const body='<div class="notice">Proces verbal '+pvEscape(pv.numar_pv||"")+'<br>Client: '+pvEscape(pv.client_nume||"")+'<br>Reprezentant: '+pvEscape(pv.reprezentant_nume||"")+'<br>Data semnarii: '+pvEscape(pv.signed_at||"")+'</div>'+(link?'<p style="margin-top:14px"><a class="primaryButton" href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide PDF-ul semnat</a></p>':'<p>PDF-ul nu are momentan un link disponibil.</p>');
-    modal("Proces verbal de mentenanta",body,"Inchide","closeModal()");
-  }catch(e){console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
+    if(!pv)throw new Error("Pentru aceasta interventie nu exista un proces verbal salvat.");
+    const link=String(pv.signed_url||"").trim();
+    if(!/^https:\/\//i.test(link))throw new Error("Procesul verbal exista, dar linkul PDF lipseste.");
+    if(popup&&!popup.closed)popup.location.replace(link);
+    else modal("Proces verbal de mentenanta",'<div class="notice">Proces verbal '+pvEscape(pv.numar_pv||"")+'<br>Client: '+pvEscape(pv.client_nume||"")+'</div><p><a class="primaryButton" href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide PDF-ul semnat</a></p>',"Inchide","closeModal()");
+    msg("Procesul verbal a fost deschis.",true);
+  }catch(e){if(popup&&!popup.closed)popup.close();console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
 }
 
 function interventionsPage(){
