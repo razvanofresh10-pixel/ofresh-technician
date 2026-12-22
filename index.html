@@ -4265,7 +4265,7 @@ async function setUserStatus(id,nextStatus){
   await load();go("utilizatori");
  }catch(e){msg(e.message||"Nu am putut modifica statusul.",false);}
 }
-let espressoAlertStatus=null;
+
 async function espressoAlertRequest(action, extra={}){
  const token=ofreshSupabaseSession?.access_token||"";
  if(!token)throw new Error("Sesiunea administratorului a expirat. Autentifica-te din nou.");
