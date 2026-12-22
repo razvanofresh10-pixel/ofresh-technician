@@ -3840,7 +3840,7 @@ async function saveMaintenancePV(){
     document.body.appendChild(page);
     const logoImage=page.querySelector("header img");
     if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla CFresh nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
-    const canvas=await window.html2canvas(page,{scale:2,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight)});
+    const canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight)});
     document.body.removeChild(page);
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
     // Paginated A4 export: keep every maintenance operation and both signatures in the PDF.
@@ -3852,7 +3852,7 @@ async function saveMaintenancePV(){
       const slice=document.createElement("canvas");
       slice.width=canvas.width;slice.height=sliceHeight;
       slice.getContext("2d").drawImage(canvas,0,offsetY,canvas.width,sliceHeight,0,0,canvas.width,sliceHeight);
-      const sliceData=slice.toDataURL("image/jpeg",0.94);
+      const sliceData=slice.toDataURL("image/jpeg",0.84);
       const renderedHeight=sliceHeight*pageWidth/canvas.width;
       if(pageNo>0)pdf.addPage();
       pdf.addImage(sliceData,"JPEG",10,8,pageWidth,renderedHeight);
@@ -3959,10 +3959,12 @@ async function saveIntervention(){
       pvRoot.style.setProperty("pointer-events","auto","important");
       // Porneste uploadul fotografiilor numai dupa ce fereastra PV este deja in pagina.
       pending.photoUploadPromise=(async()=>{
-        for(let i=0;i<photosToUpload.length;i++){
-          msg("PV-ul este deschis. Se incarca fotografia "+(i+1)+" din "+photosToUpload.length+"...",true);
-          await uploadInterventionPhotoFile(photosToUpload[i],photoMeta,pending.photoIndex);
-          pending.photoIndex++;
+        // Doua fotografii in paralel: reduce timpul total fara a supraincarca endpoint-ul.
+        for(let start=0;start<photosToUpload.length;start+=2){
+          const batch=photosToUpload.slice(start,start+2);
+          msg("PV-ul este deschis. Se incarca fotografiile "+(start+1)+"-"+(start+batch.length)+" din "+photosToUpload.length+"...",true);
+          await Promise.all(batch.map((file,offset)=>uploadInterventionPhotoFile(file,photoMeta,pending.photoIndex+start+offset)));
+          pending.photoIndex+=batch.length;
         }
         return true;
       })().catch(err=>{
