@@ -3659,6 +3659,169 @@ function showInterventionSaveFeedback(message,success=false){
   box.style.color=success?"#126b4f":"#a12b24";
   box.style.border="1px solid "+(success?"#a8ddc4":"#f0b8b3");
 }
+async function ensurePVLibraries(){
+  const load=(src)=>new Promise((resolve,reject)=>{const existing=[...document.scripts].find(x=>x.src===src);if(existing){if(existing.dataset.loaded==="1")return resolve();existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",reject,{once:true});return;}const el=document.createElement("script");el.src=src;el.onload=()=>{el.dataset.loaded="1";resolve();};el.onerror=()=>reject(new Error("Nu am putut incarca biblioteca PDF."));document.head.appendChild(el);});
+  if(!window.html2canvas)await load("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  if(!window.jspdf?.jsPDF)await load("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+}
+function pvEscape(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function pvSignatureCanvas(id){
+  const c=document.getElementById(id);if(!c)return;
+  const ctx=c.getContext("2d");ctx.strokeStyle="#111827";ctx.lineWidth=2.4;ctx.lineCap="round";ctx.lineJoin="round";
+  let drawing=false,last=null;
+  const point=e=>{const r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};};
+  c.addEventListener("pointerdown",e=>{drawing=true;last=point(e);c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(last.x,last.y);});
+  c.addEventListener("pointermove",e=>{if(!drawing)return;const p=point(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(p.x,p.y);ctx.stroke();last=p;});
+  const stop=()=>{drawing=false;last=null;};c.addEventListener("pointerup",stop);c.addEventListener("pointercancel",stop);
+}
+function pvCanvasHasInk(id){const c=document.getElementById(id);if(!c)return false;const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]>0)return true;return false;}
+async function openMaintenancePV(pending,m,clientName,technician){
+  document.getElementById("ofreshInterventionActionDock")?.remove();
+  window.__ofreshPVContext={pending,m,clientName,technician};
+  const rawDateText=String(pending.rec.Data||pending.rec["Data/Ora interventie"]||new Date().toISOString().slice(0,10)).slice(0,10);
+  const dateText=/^\d{4}-\d{2}-\d{2}$/.test(rawDateText)?rawDateText.split("-").reverse().join("."):rawDateText;
+  const year=new Date().getFullYear();
+  if(!pending.pvNumber)pending.pvNumber="PV-"+year+"-"+String(Date.now()).slice(-8);
+  const clientRec=(db.Clienti||[]).find(x=>String(clientId(x))===String(pending.rec["ID Client"]||""))||{};
+  const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientRec.Adresa||clientRec.adresa||clientRec["Adresa locatie"]||"",clientRec.Oras||clientRec.oras||clientRec.Judet||clientRec.judet||""].filter(Boolean).join(", ");
+  const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
+  const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||m.serie_aparat||m["Serie aparatului"]||"";
+  if(!String(clientName||"").trim())throw new Error("Numele clientului nu a fost preluat automat. Verifica asocierea aparatului cu clientul.");
+  if(!String(serial||"").trim())throw new Error("Seria aparatului lipseste din fisa aparatului. Completeaza seria in Aparate inainte de PV.");
+  if(!String(technician||"").trim())throw new Error("Numele tehnicianului nu a fost identificat din contul autentificat.");
+  const pvLogo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2264%22%20rx%3D%2261%22%20ry%3D%2262%22%20fill%3D%22%23050505%22%2F%3E%3Cpath%20d%3D%22M27%2049c7-17%2020-25%2034-28-3%2015-13%2025-34%2028z%22%20fill%3D%22%238fbd35%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2227%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3ECFresh%3C%2Ftext%3E%3C%2Fsvg%3E";
+  const operations=String(pending.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
+  const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
+    '<div style="display:grid;grid-template-columns:1fr 94px 1fr;gap:8px;align-items:center;border-bottom:3px double #555;padding:4px 0 14px">'+
+    '<div style="font-size:11px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>'+
+    '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="width:88px;height:88px;object-fit:contain"></div>'+
+    '<div style="font-size:11px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div></div>'+
+    '<h2 style="font-size:18px;text-align:center;margin:20px 0 5px">PROCES VERBAL DE MENTENANȚĂ</h2>'+
+    '<div style="text-align:center;font-size:13px">Nr. P.V. '+pvEscape(pending.pvNumber)+'<br>Încheiat astăzi '+pvEscape(dateText)+'</div>'+
+    '<div style="margin-top:24px;font-size:13px;text-align:justify"><p>Între: <b>'+pvEscape(clientName)+'</b>, reprezentată de:</p>'+
+    '<label style="display:block;margin:8px 0 4px;font-weight:600">Nume reprezentant client</label><input id="pvRepresentative" type="text" placeholder="Nume si prenume" autocomplete="name" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #999;border-radius:4px;font:inherit">'+
+    '<label style="display:block;margin:8px 0 4px;font-weight:600">Funcția reprezentantului</label><input id="pvRole" type="text" placeholder="Functia reprezentantului" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #999;border-radius:4px;font:inherit">'+
+    '<p>Și S.C. Vending Zone S.R.L., reprezentată de <b>'+pvEscape(technician)+'</b>, având funcția de Tehnician, s-a procedat la efectuarea lucrărilor de mentenanță asupra aparatului menționat mai jos.</p></div>'+
+    '<div style="font-size:13px;margin-top:16px"><p><b>Locația intervenției:</b> '+pvEscape(address||"—")+'</p><p><b>Aparat:</b> '+pvEscape(model||"Aparat de apă")+'<br><b>Serie:</b> '+pvEscape(serial||"—")+'</p><p><b>Data intervenției:</b> '+pvEscape(dateText)+'<br><b>Tehnician:</b> '+pvEscape(technician)+'</p></div>'+
+    '<div style="margin-top:18px;font-size:13px"><b>Operațiuni de mentenanță efectuate:</b>'+ops+'</div>'+
+    '<p style="font-size:12px;text-align:justify;margin-top:20px">Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi '+pvEscape(dateText)+' în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.</p>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px;font-size:12px;text-align:center">'+
+    '<div><b>Am confirmat efectuarea lucrărilor</b><br>'+pvEscape(technician)+'<canvas id="pvTechnicianSignature" width="600" height="180" style="display:block;width:100%;height:100px;border:1px solid #888;background:#fff;touch-action:none;margin-top:8px"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvTechnicianSignature\').getContext(\'2d\').clearRect(0,0,600,180)">Șterge semnătura</button><div style="border-top:1px solid #555;margin-top:5px;padding-top:4px">Semnătura tehnicianului</div></div>'+
+    '<div><b>Am recepționat lucrările</b><br><span id="pvCustomerNamePreview">Reprezentant client</span><canvas id="pvCustomerSignature" width="600" height="180" style="display:block;width:100%;height:100px;border:1px solid #888;background:#fff;touch-action:none;margin-top:8px"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvCustomerSignature\').getContext(\'2d\').clearRect(0,0,600,180)">Șterge semnătura</button><div style="border-top:1px solid #555;margin-top:5px;padding-top:4px">Semnătura clientului</div></div></div></div>';
+  modal("Previzualizare proces verbal",body,"Generează și salvează PDF","saveMaintenancePV()");
+  // Use the same full-screen isolated dialog shell as the technician intervention form.
+  // Without these classes the generic modal leaves the app visible behind the PV and its footer can be pushed off-screen.
+  const pvBackdrop=document.querySelector("#modalRoot .modalBackdrop");
+  const pvDialog=document.querySelector("#modalRoot .modal");
+  if(pvBackdrop)pvBackdrop.classList.add("ofreshInterventionModal");
+  if(pvDialog)pvDialog.classList.add("ofreshInterventionDialog");
+  const pvSaveButton=document.getElementById("modalSaveBtn");
+  if(pvSaveButton){pvSaveButton.style.display="inline-flex";pvSaveButton.style.visibility="visible";pvSaveButton.style.opacity="1";pvSaveButton.style.minHeight="54px";pvSaveButton.textContent="Generează și salvează PDF";}
+  const pvRoot=document.getElementById("modalRoot");
+  const pvBackdrop=pvRoot?.querySelector(".modalBackdrop");
+  const pvDialog=pvRoot?.querySelector(".modal");
+  if(pvRoot)pvRoot.style.cssText="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;z-index:2147483647!important;display:block!important;background:#fff!important;overflow:hidden!important;pointer-events:auto!important";
+  if(pvBackdrop)pvBackdrop.style.cssText="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;padding:0!important;margin:0!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;background:#fff!important;opacity:1!important;overflow:hidden!important;z-index:2147483647!important";
+  if(pvDialog)pvDialog.style.cssText="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;background:#fff!important;box-shadow:none!important";
+  const pvBody=pvDialog?.querySelector(".modalBody");
+  if(pvBody)pvBody.style.cssText="flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding:14px!important;-webkit-overflow-scrolling:touch!important";
+  const pvFooter=pvDialog?.querySelector(".modalFooter");
+  if(pvFooter)pvFooter.style.cssText="position:relative!important;display:flex!important;flex:0 0 auto!important;visibility:visible!important;opacity:1!important;padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important;background:#fff!important;border-top:1px solid #dce5e2!important";
+  const pvBtn=document.getElementById("modalSaveBtn");
+  if(pvBtn)pvBtn.style.cssText="display:inline-flex!important;visibility:visible!important;opacity:1!important;flex:1 1 auto!important;min-height:56px!important;align-items:center!important;justify-content:center!important;background:#159879!important;color:#fff!important;border:0!important;font-weight:800!important";
+  pvSignatureCanvas("pvCustomerSignature");pvSignatureCanvas("pvTechnicianSignature");
+  document.getElementById("pvRepresentative")?.addEventListener("input",e=>{const el=document.getElementById("pvCustomerNamePreview");if(el)el.textContent=e.target.value||"Reprezentant client";});
+}
+async function saveMaintenancePV(){
+  const ctx=window.__ofreshPVContext;if(!ctx)return;
+  const btn=document.getElementById("modalSaveBtn");if(btn){btn.disabled=true;btn.textContent="Se genereaza PDF...";}
+  try{
+    const rep=String(document.getElementById("pvRepresentative")?.value||"").trim();
+    const role=String(document.getElementById("pvRole")?.value||"").trim();
+    if(!rep||!role)throw new Error("Completeaza numele si functia reprezentantului clientului.");
+    if(!pvCanvasHasInk("pvCustomerSignature")||!pvCanvasHasInk("pvTechnicianSignature"))throw new Error("Sunt necesare semnaturile reprezentantului si tehnicianului.");
+    await ensurePVLibraries();
+    const p=ctx.pending,m=ctx.m,client=ctx.clientName,tech=ctx.technician;
+    const rawDate=String(p.rec.Data||p.rec["Data/Ora interventie"]||new Date().toISOString().slice(0,10)).slice(0,10);
+    const date=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate.split("-").reverse().join("."):rawDate;
+    const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
+    const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||m.serie_aparat||m["Serie aparatului"]||"";
+    const clientRec=(db.Clienti||[]).find(x=>String(clientId(x))===String(p.rec["ID Client"]||""))||{};
+    const clientAddress=[clientRec.Adresa||clientRec.adresa||clientRec["Adresa locatie"]||"",clientRec.Oras||clientRec.oras||clientRec.Judet||clientRec.judet||""].filter(Boolean).join(", ");
+    const clientPhone=clientRec.Telefon||clientRec.telefon||clientRec.Phone||"";
+    const clientEmail=clientRec.Email||clientRec.email||"";
+    const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
+    // Sigla rotunda CFresh din modelul original al procesului-verbal de mentenanta.
+    const logo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2264%22%20rx%3D%2261%22%20ry%3D%2262%22%20fill%3D%22%23050505%22%2F%3E%3Cpath%20d%3D%22M27%2049c7-17%2020-25%2034-28-3%2015-13%2025-34%2028z%22%20fill%3D%22%238fbd35%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2227%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3ECFresh%3C%2Ftext%3E%3C%2Fsvg%3E";
+    const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
+    const opsHtml=operations.length?operations.map((x,i)=>'<tr><td style="width:38px;padding:9px 10px;border-bottom:1px solid #dce5e2;text-align:center;color:#16836d;font-weight:700">'+(i+1)+'</td><td style="padding:9px 10px;border-bottom:1px solid #dce5e2">'+pvEscape(x)+'</td></tr>').join(""):'<tr><td colspan="2" style="padding:10px">Nu au fost bifate operatiuni.</td></tr>';
+    const page=document.createElement("div");
+    page.style.cssText="position:fixed;left:-10000px;top:0;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55";
+    page.innerHTML=`
+      <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding-bottom:16px;border-bottom:3px double #555">
+        <div style="font-size:13px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
+        <div style="text-align:center"><img src="${logo}" style="width:108px;height:108px;object-fit:contain"></div>
+        <div style="font-size:13px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div>
+      </header>
+      <h1 style="font-size:21px;text-align:center;margin:34px 0 8px;letter-spacing:.25px">PROCES VERBAL DE MENTENANȚĂ</h1>
+      <div style="text-align:center;font-size:15px">Nr. P.V. __PVNUMBER__</div>
+      <div style="text-align:center;font-size:15px;margin-top:5px">Încheiat astăzi __DATE__</div>
+      <section style="margin-top:42px;text-align:justify;line-height:1.8">
+        <p>Între: <b>__CLIENT__</b>, reprezentată de <b>__REP__</b>, având funcția de __ROLE__, în calitate de client,</p>
+        <p>Și S.C. Vending Zone S.R.L., reprezentată de <b>__TECH__</b>, având funcția de tehnician, în calitate de prestator, s-a procedat la efectuarea lucrărilor de mentenanță asupra aparatului menționat mai jos.</p>
+      </section>
+      <section style="margin-top:24px;line-height:1.8">
+        <p><b>Locația intervenției:</b> __ADDRESS__</p>
+        <p><b>Aparat:</b> __MODEL__ &nbsp;&nbsp; <b>Serie:</b> __SERIAL__</p>
+        <p><b>Data intervenției:</b> __DATE__ &nbsp;&nbsp; <b>Tehnician:</b> __TECH__</p>
+      </section>
+      <section style="margin-top:24px">
+        <p style="font-weight:700;margin-bottom:8px">Operațiuni de mentenanță efectuate:</p>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5">__OPS__</table>
+      </section>
+      <p style="margin-top:42px;text-align:justify;line-height:1.8">Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi __DATE__ în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.</p>
+      <section style="display:flex;gap:48px;margin-top:48px;text-align:center;align-items:flex-start">
+        <div style="flex:1"><div style="font-weight:700">Am confirmat efectuarea lucrărilor</div><div style="margin-top:8px">__TECH__</div><img src="__TECHSIG__" style="width:220px;height:100px;object-fit:contain;margin-top:6px"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura tehnicianului</div></div>
+        <div style="flex:1"><div style="font-weight:700">Am recepționat lucrările</div><div style="margin-top:8px">__REP__</div><img src="__CLIENTSIG__" style="width:220px;height:100px;object-fit:contain;margin-top:6px"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura reprezentantului clientului</div></div>
+      </section>
+      <div style="position:absolute;bottom:18px;left:62px;right:62px;border-top:1px solid #bbb;padding-top:7px;text-align:center;color:#555;font-size:11px">__PVNUMBER__ • Proces verbal de mentenanță</div>
+    `;
+    page.innerHTML=page.innerHTML.replaceAll("__PVNUMBER__",pvEscape(p.pvNumber)).replaceAll("__DATE__",pvEscape(date)).replaceAll("__CLIENT__",pvEscape(client)).replaceAll("__REP__",pvEscape(rep)).replaceAll("__ROLE__",pvEscape(role)).replaceAll("__TECH__",pvEscape(tech)).replaceAll("__ADDRESS__",pvEscape(address||"—")).replaceAll("__MODEL__",pvEscape(model||"Aparat de apă")).replaceAll("__SERIAL__",pvEscape(serial||"—")).replace("__OPS__",opsHtml).replace("__TECHSIG__",document.getElementById("pvTechnicianSignature").toDataURL("image/png")).replace("__CLIENTSIG__",document.getElementById("pvCustomerSignature").toDataURL("image/png"));
+    document.body.appendChild(page);
+    const logoImage=page.querySelector("header img");
+    if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla CFresh nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
+    const canvas=await window.html2canvas(page,{scale:2,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight)});
+    document.body.removeChild(page);
+    const pdf=new window.jspdf.jsPDF("p","mm","a4");
+    // Paginated A4 export: keep every maintenance operation and both signatures in the PDF.
+    const pageWidth=190,pageHeight=281;
+    const pxPerPage=Math.floor(canvas.width*pageHeight/pageWidth);
+    let offsetY=0,pageNo=0;
+    while(offsetY<canvas.height){
+      const sliceHeight=Math.min(pxPerPage,canvas.height-offsetY);
+      const slice=document.createElement("canvas");
+      slice.width=canvas.width;slice.height=sliceHeight;
+      slice.getContext("2d").drawImage(canvas,0,offsetY,canvas.width,sliceHeight,0,0,canvas.width,sliceHeight);
+      const sliceData=slice.toDataURL("image/jpeg",0.94);
+      const renderedHeight=sliceHeight*pageWidth/canvas.width;
+      if(pageNo>0)pdf.addPage();
+      pdf.addImage(sliceData,"JPEG",10,8,pageWidth,renderedHeight);
+      offsetY+=sliceHeight;pageNo++;
+    }
+    const pdfDataUri=pdf.output("datauristring");
+    const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
+    if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
+    const result=await api({action:"savePV",interventionId:p.interventionId,pdfBase64:dataUrl,numarPV:p.pvNumber,operatiuni:operations,reprezentantNume:rep,reprezentantFunctie:role});
+    if(!result||result.success!==true||!result.pv)throw new Error(result?.error||"Supabase nu a confirmat salvarea PV-ului.");
+    window.__ofreshPendingIntervention=null;window.__ofreshInterventionPhotos=[];
+    const link=result.pv.signed_url||"";
+    modal("Proces verbal salvat",'<div class="notice">Procesul verbal de mentenanță '+pvEscape(result.pv.numar_pv||p.pvNumber)+' a fost semnat și salvat în istoricul intervenției.</div>'+(link?'<p><a href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide procesul verbal PDF</a></p>':""),"Închide","closeModal()");
+    msg("Interventia si procesul verbal de mentenanta au fost salvate.",true);
+  }catch(e){console.error("[OFRESH PV]",e);msg(e?.message||"Nu am putut genera sau salva PV-ul.",false);if(btn){btn.disabled=false;btn.textContent="Reincearca salvarea PV";}}
+}
+
+
 async function saveIntervention(){
   const saveBtn=document.getElementById("modalSaveBtn");
   if(saveBtn){saveBtn.disabled=true;saveBtn.textContent="Se salveaza...";}
@@ -3743,6 +3906,11 @@ async function saveIntervention(){
         window.__ofreshPendingIntervention=pending;
         throw new Error("Interventia este salvata, dar fotografia nu s-a incarcat: "+(err?.message||"eroare necunoscuta")+". Apasa din nou Salveaza pentru reincercare.");
       }
+    }
+    if(apparatusCategory==="Aparat de apa"){
+      await openMaintenancePV(pending,m,selectedClientName,technician);
+      msg("Interventia si fotografiile sunt salvate. Completeaza si semneaza procesul verbal.",true);
+      return;
     }
     window.__ofreshInterventionPhotos=[];
     window.__ofreshPendingIntervention=null;
