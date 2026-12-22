@@ -4342,31 +4342,6 @@ async function saveClient(old){
    closeModal();await load();msg(old?"Clientul a fost actualizat in Supabase.":"Clientul a fost adaugat in Supabase.");
  }catch(e){if(btn){btn.disabled=false;btn.textContent="Salveaza";}msg(e.message||"Nu am putut salva locatia in Supabase.",false);}
 }
-const OFRESH_DEFAULT_MODEL_CATALOG = {
-  Apa: [
-    {model:"ION TS 400", producer:"Natural Choice"},
-    {model:"ION TS 200", producer:"Natural Choice"},
-    {model:"ION 905 Cold & Ambient & Hot", producer:"Natural Choice"},
-    {model:"Oasis", producer:"Oasis"},
-    {model:"Borg E4", producer:"Borg & Overström"},
-    {model:"Borg E6", producer:"Borg & Overström"}
-  ],
-  Esp: [
-    {model:"Nivona", producer:"Nivona"},
-    {model:"WMF 1100", producer:"WMF"},
-    {model:"Schaerer", producer:"Schaerer"},
-    {model:"Franke A300", producer:"Franke"},
-    {model:"Franke A600", producer:"Franke"},
-    {model:"Franke FM 850", producer:"Franke"},
-    {model:"Nio Dejong", producer:"Nio Dejong"},
-    {model:"Saeco Magic M1", producer:"Saeco"},
-    {model:"Saeco Magic M2", producer:"Saeco"},
-    {model:"Saeco Magic M2+", producer:"Saeco"},
-    {model:"Saeco Royal", producer:"Saeco"},
-    {model:"Genius X680", producer:"Kalerm"},
-    {model:"Genius E30", producer:"Kalerm"}
-  ]
-};
 function ofreshCustomModelCatalog(){
   try { const x=JSON.parse(localStorage.getItem("ofresh_custom_machine_models_v1")||"{}"); return x && typeof x==="object" ? x : {}; }
   catch(e){ return {}; }
