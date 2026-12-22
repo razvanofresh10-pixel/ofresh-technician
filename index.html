@@ -4152,8 +4152,7 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientRec.Adresa||clientRec.adresa||clientRec["Adresa locatie"]||"",clientRec.Oras||clientRec.oras||clientRec.Judet||clientRec.judet||""].filter(Boolean).join(", ");
   const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
   const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||"";
-  const pvLogo=document.querySelector(".brandLogo")?.src||"";
-  if(!pvLogo)throw new Error("Sigla OFRESH nu este disponibila pentru procesul verbal.");
+  const pvLogo="/cfresh-pv-logo.svg";
   const operations=String(pending.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
   const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
   const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
@@ -4195,8 +4194,8 @@ async function saveMaintenancePV(){
     const clientPhone=clientRec.Telefon||clientRec.telefon||clientRec.Phone||"";
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
-    // Foloseste sigla OFRESH dedicata documentelor, nu logo-ul din fereastra aplicatiei.
-    const logo=document.querySelector(".brandLogo")?.src||document.querySelector("#modalRoot .modalLogo")?.src||"";
+    // Sigla rotunda CFresh din modelul original al procesului-verbal de mentenanta.
+    const logo="/cfresh-pv-logo.svg";
     const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
     const opsHtml=operations.length?operations.map((x,i)=>'<tr><td style="width:38px;padding:9px 10px;border-bottom:1px solid #dce5e2;text-align:center;color:#16836d;font-weight:700">'+(i+1)+'</td><td style="padding:9px 10px;border-bottom:1px solid #dce5e2">'+pvEscape(x)+'</td></tr>').join(""):'<tr><td colspan="2" style="padding:10px">Nu au fost bifate operatiuni.</td></tr>';
     const page=document.createElement("div");
