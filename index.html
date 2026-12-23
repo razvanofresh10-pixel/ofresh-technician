@@ -2693,7 +2693,7 @@ async function openMaintenancePVFromHistory(interventionId){
       if(!m)throw new Error("Nu am putut identifica aparatul interventiei pentru completarea procesului verbal.");
       const client=norm(rec.Client||rec.client||rec.Locatie||rec.locatie||rec["Nume locatie"])||machineClient(m)||"Client";
       const technician=norm(rec.Tehnician||rec.tehnician||rec.Filler)||"Tehnician";
-      const pending={rec,pvNumber:""};
+      const pending={rec,pvNumber:"",interventionId:id};
       msg("Interventia nu are PV salvat. Deschid formularul pentru generare.",true);
       openMaintenancePV(pending,m,client,technician);
       return;
