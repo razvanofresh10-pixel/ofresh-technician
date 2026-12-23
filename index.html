@@ -2684,7 +2684,20 @@ async function openMaintenancePVFromHistory(interventionId){
     const result=await api({action:"getPV",interventionId:id});
     if(!result||result.success!==true)throw new Error(result?.error||"Nu am putut verifica procesul verbal.");
     const pv=result.pv;
-    if(!pv){msg("Pentru aceasta interventie nu exista inca un proces verbal salvat.",false);return;}
+    if(!pv){
+      const rec=(Array.isArray(db.Interventii)?db.Interventii:[]).find(x=>String(x["ID Interventie"]||x["ID interventie"]||x.ID||x.id||"").trim()===id);
+      if(!rec)throw new Error("Interventia nu mai este disponibila in lista incarcata. Reincarca istoricul si incearca din nou.");
+      const norm=v=>String(v==null?"":v).trim();
+      const ids=[rec["ID Aparat"],rec.aparatId,rec.aparatID,rec.AparatID,rec["Serie Aparat"],rec.Serie,rec.serie,rec["Cod OFRESH"],rec.codOFRESH].map(norm).filter(Boolean);
+      const m=(Array.isArray(db.Aparate)?db.Aparate:[]).find(x=>ids.some(k=>[machineId(x),x["ID Aparat"],x.idAparat,x.id,x.ID,x["Serie Aparat"],x.Serie,x["Cod OFRESH"]].some(v=>norm(v)===k)));
+      if(!m)throw new Error("Nu am putut identifica aparatul interventiei pentru completarea procesului verbal.");
+      const client=norm(rec.Client||rec.client||rec.Locatie||rec.locatie||rec["Nume locatie"])||machineClient(m)||"Client";
+      const technician=norm(rec.Tehnician||rec.tehnician||rec.Filler)||"Tehnician";
+      const pending={rec,pvNumber:""};
+      msg("Interventia nu are PV salvat. Deschid formularul pentru generare.",true);
+      openMaintenancePV(pending,m,client,technician);
+      return;
+    }
     const link=String(pv.signed_url||"");
     const body='<div class="notice">Proces verbal '+pvEscape(pv.numar_pv||"")+'<br>Client: '+pvEscape(pv.client_nume||"")+'<br>Reprezentant: '+pvEscape(pv.reprezentant_nume||"")+'<br>Data semnarii: '+pvEscape(pv.signed_at||"")+'</div>'+(link?'<p style="margin-top:14px"><a class="primaryButton" href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide PDF-ul semnat</a></p>':'<p>PDF-ul nu are momentan un link disponibil.</p>');
     modal("Proces verbal de mentenanta",body,"Inchide","closeModal()");
@@ -2760,7 +2773,7 @@ function interventionsPage(){
    const machineCategoryText=[m?machineEquipmentType(m):"",m?machineType(m):"",m?.Producator||"",m?.Model||"",i["Categorie aparat"]||i.categorie_aparat||""].join(" ").toLowerCase();
    const waterVisit=/aparat de apa|apa|water|purificator|dispenser|ion|oasis|brita|bwt|fluux|borg/.test(machineCategoryText)&&!/espresso|espressor|coffee|cafea|wmf|schaerer|franke|nivona|saeco|nio|genius/.test(machineCategoryText);
    const pvIdAttr=JSON.stringify(id);
-   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Vezi PV</button>`:"-"}</td></tr>`;
+   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Genereaza / Vezi PV</button>`:"-"}</td></tr>`;
  }).join("")}</tbody></table></div>${ofreshPager("changeInterventionPage",ofreshInterventionPage,sorted.length)}`:(!interventionsLoaded?'<div class="emptyState">Se incarca istoricul interventiilor...</div>':'<div class="emptyState">Nu exista interventii inregistrate.</div>')}</section>`;
 }
 function filtersPage(){
