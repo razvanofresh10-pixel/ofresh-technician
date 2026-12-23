@@ -3917,8 +3917,18 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const dateText=(pending.rec.Data||new Date().toISOString().slice(0,10)).split("-").reverse().join(".");
   const year=new Date().getFullYear();
   if(!pending.pvNumber)pending.pvNumber="PV-"+year+"-"+String(Date.now()).slice(-8);
-  const body='<div class="grid"><label class="field wide"><span>Reprezentant client</span><input id="pvRepresentative" type="text" placeholder="Nume si prenume" autocomplete="name"></label><label class="field wide"><span>Functie</span><input id="pvRole" type="text" placeholder="Functia reprezentantului"></label><div class="field wide"><span>Semnatura reprezentant client</span><canvas id="pvCustomerSignature" width="900" height="230" style="display:block;width:100%;height:150px;border:1px solid #9ca3af;border-radius:10px;background:#fff;touch-action:none"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvCustomerSignature\').getContext(\'2d\').clearRect(0,0,900,230)">Sterge semnatura</button></div><div class="field wide"><span>Semnatura tehnician</span><canvas id="pvTechnicianSignature" width="900" height="230" style="display:block;width:100%;height:150px;border:1px solid #9ca3af;border-radius:10px;background:#fff;touch-action:none"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvTechnicianSignature\').getContext(\'2d\').clearRect(0,0,900,230)">Sterge semnatura</button><small>Tehnician: '+pvEscape(technician)+'</small></div><div class="notice wide">Operațiuni incluse: '+pvEscape((pending.rec["Operatiuni efectuate"]||"")||"Nu au fost bifate operatiuni.")+'</div></div>';
-  modal("Proces verbal de mentenanta",body,"Genereaza si salveaza PV","saveMaintenancePV()");
+  const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
+  const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||"";
+  const address=m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"";
+  window.__ofreshCFreshLogo="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODAiIGhlaWdodD0iMTgwIiB2aWV3Qm94PSIwIDAgMTgwIDE4MCI+PGNpcmNsZSBjeD0iOTAiIGN5PSI5MCIgcj0iODgiIGZpbGw9IiMwMDAiLz48cGF0aCBkPSJNNTAgNzJjOC0yMCAyMi0yNCAzMS0yMC0yIDEzLTEzIDI0LTMxIDIwIiBmaWxsPSIjNzhiODJhIi8+PHRleHQgeD0iOTAiIHk9IjExMSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9Ikdlb3JnaWEs c2VyaWYiIGZvbnQtc2l6ZT0iMzgiIGZvbnQtd2VpZ2h0PSJib2xkIiBmaWxsPSIjZmZmIj5DRnJlc2g8L3RleHQ+PC9zdmc+".replace(" ","");
+  const body='<div class="grid"><div class="notice wide" style="line-height:1.6"><b>Client:</b> '+pvEscape(clientName)+'<br><b>Aparat:</b> '+pvEscape(model||"Purificator")+'<br><b>Serie:</b> '+pvEscape(serial||"—")+'<br><b>Locație:</b> '+pvEscape(address||"—")+'<br><b>Data intervenției:</b> '+pvEscape(dateText)+'<br><b>Tehnician:</b> '+pvEscape(technician)+'</div><label class="field wide"><span>Reprezentant client</span><input id="pvRepresentative" type="text" placeholder="Nume si prenume" autocomplete="name"></label><label class="field wide"><span>Funcție</span><input id="pvRole" type="text" placeholder="Funcția reprezentantului"></label><div class="field wide"><span>Semnătura reprezentant client</span><canvas id="pvCustomerSignature" width="900" height="230" style="display:block;width:100%;height:150px;border:1px solid #9ca3af;border-radius:10px;background:#fff;touch-action:none"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvCustomerSignature\').getContext(\'2d\').clearRect(0,0,900,230)">Șterge semnătura</button></div><div class="field wide"><span>Semnătura tehnician</span><canvas id="pvTechnicianSignature" width="900" height="230" style="display:block;width:100%;height:150px;border:1px solid #9ca3af;border-radius:10px;background:#fff;touch-action:none"></canvas><button type="button" class="btn secondary" onclick="document.getElementById(\'pvTechnicianSignature\').getContext(\'2d\').clearRect(0,0,900,230)">Șterge semnătura</button></div><div class="notice wide">Operațiuni incluse: '+pvEscape((pending.rec["Operatiuni efectuate"]||"")||"Nu au fost bifate operațiuni.")+'</div></div>';
+  modal("Proces verbal de mentenanță",body,"Generează și salvează PV","saveMaintenancePV()");
+  const pvLogo=document.querySelector("#modalRoot .modalLogo");
+  if(pvLogo){pvLogo.src=window.__ofreshCFreshLogo;pvLogo.style.cssText="width:68px;height:68px;object-fit:contain;border-radius:50%";}
+  const backdrop=document.querySelector("#modalRoot .modalBackdrop"),dialog=document.querySelector("#modalRoot .modal");
+  if(backdrop)backdrop.style.cssText+=";padding:0;align-items:stretch";
+  if(dialog)dialog.style.cssText+=";width:100%;height:100%;max-height:100vh;border-radius:0;display:flex;flex-direction:column";
+  const modalBody=document.querySelector("#modalRoot .modalBody");if(modalBody)modalBody.style.cssText+=";overflow:auto;flex:1";
   pvSignatureCanvas("pvCustomerSignature");pvSignatureCanvas("pvTechnicianSignature");
 }
 async function saveMaintenancePV(){
@@ -3935,7 +3945,7 @@ async function saveMaintenancePV(){
     const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
     const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||"";
     const address=m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"";
-    const logo=document.querySelector("#modalRoot .modalLogo")?.src||"";
+    const logo=window.__ofreshCFreshLogo||document.querySelector("#modalRoot .modalLogo")?.src||"";
     const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
     const opsHtml=operations.length?operations.map((x,i)=>'<div style="margin:3px 0">'+(i+1)+'. '+pvEscape(x)+'</div>').join(""):'<div>Nu au fost bifate operatiuni.</div>';
     const page=document.createElement("div");
