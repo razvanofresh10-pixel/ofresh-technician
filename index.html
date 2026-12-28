@@ -2927,29 +2927,6 @@ async function openMaintenancePVFromHistory(interventionId){
   }catch(e){if(popup&&!popup.closed)popup.close();console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
 }
 
-async function regenerateMaintenancePVFromHistory(interventionId){
-  const id=String(interventionId||"").trim();
-  if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
-  const rows=Array.isArray(db.Interventii)?db.Interventii:[];
-  const row=rows.find(x=>String(x["ID Interventie"]||x["ID interventie"]||x.ID||x.id||"").trim()===id);
-  if(!row){msg("Interventia nu a fost gasita in istoricul incarcat. Reincarca pagina si incearca din nou.",false);return;}
-  const machineKeys=[row["ID Aparat"],row.aparatId,row.aparatID,row.AparatID,row["Serie Aparat"],row.Serie,row["Cod OFRESH"]].map(x=>String(x||"").trim()).filter(Boolean);
-  const machines=Array.isArray(db.Aparate)?db.Aparate:[];
-  const machine=machines.find(m=>machineKeys.some(k=>[m["ID Aparat"],m.idAparat,m.id,m.ID,m["Serie Aparat"],m.Serie,m["Cod OFRESH"]].some(v=>String(v||"").trim()===k)));
-  if(!machine){msg("Nu am gasit aparatul interventiei; nu pot reface PV-ul in siguranta.",false);return;}
-  const clientName=String(row.Client||row.client||row.locatie||row.Locatie||row["Nume locatie"]||machine.Client||machine.client_nume||machine.Locatie||"").trim();
-  const technician=String(row.tehnician||row.Tehnician||"").trim();
-  if(!clientName||!technician){msg("Lipseste clientul sau tehnicianul din interventia initiala. PV-ul vechi a ramas neatins.",false);return;}
-  try{
-    msg("Se pregateste refacerea PV-ului existent...",true);
-    const existing=await api({action:"getPV",interventionId:id});
-    if(!existing||existing.success!==true||!existing.pv)throw new Error(existing?.error||"Nu am gasit PV-ul salvat pentru aceasta interventie.");
-    const rawOps=row["Operatiuni efectuate"]||row.Operatiuni||row.operatiuni||"";
-    const pending={interventionId:id,pvNumber:existing.pv.numar_pv||("PV-"+new Date().getFullYear()+"-"+id.slice(0,8).toUpperCase()),rec:{...row,Data:row.Data||row.data||row["Data interventie"],"Operatiuni efectuate":Array.isArray(rawOps)?rawOps.join(", "):String(rawOps)}};
-    await openMaintenancePV(pending,machine,clientName,technician);
-    msg("PV-ul existent este pregatit pentru inlocuire. Completeaza reprezentantul si semnaturile; la salvare PDF-ul vechi va fi inlocuit.",true);
-  }catch(error){console.error("[OFRESH PV REGENERATE]",error);msg(error?.message||"Nu am putut pregati refacerea PV-ului.",false);}
-}
 async function ensureMainMaintenancePVStatus(rows){
   const cache=window.__ofreshMainMaintenancePVCache||(window.__ofreshMainMaintenancePVCache=new Map());
   if(window.__ofreshMainMaintenancePVStatusPromise)return window.__ofreshMainMaintenancePVStatusPromise;
@@ -3043,7 +3020,7 @@ function interventionsPage(){
    // PV-ul este returnat doar daca exista document salvat; API-ul nu creeaza PV pentru espresso/filler.
    const waterVisit=true;
    const pvIdAttr=JSON.stringify(id);
-   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit&&id&&window.__ofreshMainMaintenancePVCache?.get(String(id))?.signed_url?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Deschide PV</button><button type="button" class="secondaryButton" style="margin-top:5px" onclick='regenerateMaintenancePVFromHistory(${pvIdAttr})'>Reface PV corectat</button>`:"-"}</td></tr>`;
+   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit&&id&&window.__ofreshMainMaintenancePVCache?.get(String(id))?.signed_url?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Deschide PV</button>`:"-"}</td></tr>`;
  }).join("")}</tbody></table></div>${ofreshPager("changeInterventionPage",ofreshInterventionPage,sorted.length)}`:(!interventionsLoaded?'<div class="emptyState">Se incarca istoricul interventiilor...</div>':'<div class="emptyState">Nu exista interventii inregistrate.</div>')}</section>`;
 }
 function filtersPage(){
@@ -4393,7 +4370,7 @@ async function openMaintenancePV(pending,m,clientName,technician){
   if(!String(clientName||"").trim())throw new Error("Numele clientului nu a fost preluat automat. Verifica asocierea aparatului cu clientul.");
   if(!String(serial||"").trim())throw new Error("Seria aparatului lipseste din fisa aparatului. Completeaza seria in Aparate inainte de PV.");
   if(!String(technician||"").trim())throw new Error("Numele tehnicianului nu a fost identificat din contul autentificat.");
-  const pvLogo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22600%22%20viewBox%3D%220%200%20600%20600%22%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22300%22%20r%3D%22285%22%20fill%3D%22%2311110f%22%20stroke%3D%22%23a8bd59%22%20stroke-width%3D%2212%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22325%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%22142%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3EO%26%2339%3BFresh%3C%2Ftext%3E%3Cpath%20d%3D%22M183%20155%20C220%2094%20269%2075%20318%2068%20C300%20123%20250%20155%20183%20155Z%22%20fill%3D%22%23a8c94b%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22405%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-style%3D%22italic%22%20font-size%3D%2248%22%20font-weight%3D%22bold%22%20fill%3D%22%23a8c94b%22%3EVending%20Solutions%3C%2Ftext%3E%3C%2Fsvg%3E";
+  const pvLogo="/ofresh-pv-logo.jpg";
   const rawOps=String(pending.rec["Operatiuni efectuate"]||"").trim();
   const splitPVOperations=value=>{
     if(!value)return [];
@@ -4408,7 +4385,7 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
     '<div style="display:grid;grid-template-columns:1fr 94px 1fr;gap:8px;align-items:center;border-bottom:3px double #555;padding:4px 0 14px">'+
     '<div style="font-size:11px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>'+
-    '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="width:88px;height:88px;object-fit:contain"></div>'+
+    '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="width:100px;height:100px;object-fit:contain"></div>'+
     '<div style="font-size:11px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div></div>'+
     '<h2 style="font-size:18px;text-align:center;margin:20px 0 5px">PROCES VERBAL DE MENTENANȚĂ</h2>'+
     '<div style="text-align:center;font-size:13px">Nr. P.V. '+pvEscape(pending.pvNumber)+'<br>Încheiat astăzi '+pvEscape(dateText)+'</div>'+
@@ -4459,7 +4436,7 @@ async function saveMaintenancePV(){
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
     // Sigla OFresh: O apostrof Fresh, cu frunza verde si sloganul Vending Solutions.
-    const logo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22600%22%20viewBox%3D%220%200%20600%20600%22%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22300%22%20r%3D%22285%22%20fill%3D%22%2311110f%22%20stroke%3D%22%23a8bd59%22%20stroke-width%3D%2212%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22325%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%22142%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3EO%26%2339%3BFresh%3C%2Ftext%3E%3Cpath%20d%3D%22M183%20155%20C220%2094%20269%2075%20318%2068%20C300%20123%20250%20155%20183%20155Z%22%20fill%3D%22%23a8c94b%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22405%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-style%3D%22italic%22%20font-size%3D%2248%22%20font-weight%3D%22bold%22%20fill%3D%22%23a8c94b%22%3EVending%20Solutions%3C%2Ftext%3E%3C%2Fsvg%3E";
+    const logo="/ofresh-pv-logo.jpg";
     const rawOperations=String(p.rec["Operatiuni efectuate"]||"").trim();
     const splitOperations=value=>{
       if(!value)return [];
@@ -4478,7 +4455,7 @@ async function saveMaintenancePV(){
     page.innerHTML=`
       <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding-bottom:16px;border-bottom:3px double #555">
         <div style="font-size:13px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
-        <div style="text-align:center"><img src="${logo}" style="width:170px;height:72px;object-fit:contain"></div>
+        <div style="text-align:center"><img src="${logo}" style="width:100px;height:100px;object-fit:contain"></div>
         <div style="font-size:13px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div>
       </header>
       <h1 style="font-size:21px;text-align:center;margin:34px 0 8px;letter-spacing:.25px">PROCES VERBAL DE MENTENANȚĂ</h1>
