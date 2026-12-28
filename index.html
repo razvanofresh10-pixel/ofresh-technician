@@ -4366,10 +4366,9 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const clientRec=(db.Clienti||[]).find(x=>String(clientId(x))===String(pending.rec["ID Client"]||""))||{};
   const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientRec.Adresa||clientRec.adresa||clientRec["Adresa locatie"]||"",clientRec.Oras||clientRec.oras||clientRec.Judet||clientRec.judet||""].filter(Boolean).join(", ");
   const model=[m.Producator||m.producator||"",m.Model||m.model||m["Tip aparat"]||m.tip_aparat||""].filter(Boolean).join(" ");
-  const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||m.serie_aparat||m["Serie aparatului"]||"";
-  if(!String(clientName||"").trim())throw new Error("Numele clientului nu a fost preluat automat. Verifica asocierea aparatului cu clientul.");
-  if(!String(serial||"").trim())throw new Error("Seria aparatului lipseste din fisa aparatului. Completeaza seria in Aparate inainte de PV.");
-  if(!String(technician||"").trim())throw new Error("Numele tehnicianului nu a fost identificat din contul autentificat.");
+  const serial=m.Serie||m.serie||m["Serie Aparat"]||m["Serie aparat"]||m.serie_aparat||m["Serie aparatului"]||pending.rec.Serie||pending.rec["Serie Aparat"]||pending.rec["Serie aparat"]||"";
+  clientName=String(clientName||pending.rec.Client||pending.rec.client||pending.rec["Nume locatie"]||m.Client||m.client||"Client neidentificat").trim();
+  technician=String(technician||pending.rec.Tehnician||pending.rec.tehnician||"Tehnician").trim();
   const pvLogo="/ofresh-pv-logo.jpg";
   const rawOps=String(pending.rec["Operatiuni efectuate"]||"").trim();
   const splitPVOperations=value=>{
