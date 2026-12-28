@@ -4347,7 +4347,7 @@ async function openMaintenancePV(pending,m,clientName,technician){
   if(!String(clientName||"").trim())throw new Error("Numele clientului nu a fost preluat automat. Verifica asocierea aparatului cu clientul.");
   if(!String(serial||"").trim())throw new Error("Seria aparatului lipseste din fisa aparatului. Completeaza seria in Aparate inainte de PV.");
   if(!String(technician||"").trim())throw new Error("Numele tehnicianului nu a fost identificat din contul autentificat.");
-  const pvLogo=document.querySelector('img.brandLogo[alt="OFRESH"]')?.src||document.querySelector('img[alt="OFRESH"]')?.src;
+  const pvLogo=document.querySelector("img.brandLogo")?.src||document.querySelector('img[alt="OFRESH"]')?.src;
   if(!pvLogo)throw new Error("Sigla OFRESH nu a putut fi identificata.");
   const rawOperations=String(pending.rec["Operatiuni efectuate"]||"").trim();
   const operations=rawOperations.split(/,\s*|(?=\d+(?=[A-ZĂÂÎȘȚ]))/).map(x=>x.replace(/^\d+\s*/,"").trim()).filter(Boolean);
@@ -4406,7 +4406,7 @@ async function saveMaintenancePV(){
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
     // Sigla OFRESH existenta din interfata, nu sigla CFresh.
-    const logo=document.querySelector('img.brandLogo[alt="OFRESH"]')?.src||document.querySelector('img[alt="OFRESH"]')?.src;
+    const logo=document.querySelector("img.brandLogo")?.src||document.querySelector('img[alt="OFRESH"]')?.src;
     if(!logo)throw new Error("Sigla OFRESH nu a putut fi identificata.");
     const rawOperations=String(p.rec["Operatiuni efectuate"]||"").trim();
     const operations=rawOperations.split(/,\s*|(?=\d+(?=[A-ZĂÂÎȘȚ]))/).map(x=>x.replace(/^\d+\s*/,"").trim()).filter(Boolean);
