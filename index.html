@@ -2941,7 +2941,7 @@ async function inspectAndExtractPVSavedSignatures(pdfUrl){
     c.getContext("2d").drawImage(rendered,Math.round(rendered.width*x),Math.round(rendered.height*y),c.width,c.height,0,0,c.width,c.height);
     return c.toDataURL("image/png");
   };
-  const signatures={technician:crop(.17,.778,.23,.073),client:crop(.649,.778,.14,.073)};
+  const signatures={technician:crop(.17,.805,.23,.055),client:crop(.649,.805,.14,.055)};
   await doc.destroy();
   return {outdated:true,signatures};
 }
@@ -2981,7 +2981,9 @@ async function regenerateMaintenancePVFromHistory(interventionId){
     const clientName=String(row.Client||row.client||row.Locatie||row.locatie||row["Nume locatie"]||machineClient(machine)||machine.Client||"").trim();
     const technician=String(row.Tehnician||row.tehnician||row["Nume tehnician"]||"").trim();
     if(!clientName||!technician)throw new Error("Lipsesc datele clientului sau tehnicianului. PDF-ul vechi a ramas neatins.");
-    const pending={interventionId:id,rec:row,pvNumber:String(pv.numar_pv||"")};
+    const storedOperations=Array.isArray(pv.operatiuni)?pv.operatiuni.map((value,index)=>String(index+1)+String(value)).join(""):String(row["Operatiuni efectuate"]||row.Operatiuni||row.operatiuni||"");
+    const repairRow={...row,"Operatiuni efectuate":storedOperations};
+    const pending={interventionId:id,rec:repairRow,pvNumber:String(pv.numar_pv||"")};
     window.__ofreshPendingIntervention=pending;
     await openMaintenancePV(pending,machine,clientName,technician);
     const rep=document.getElementById("pvRepresentative"),role=document.getElementById("pvRole");
