@@ -4526,12 +4526,7 @@ async function saveMaintenancePV(){
     }
     y+=5;
     wrapped("Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.",left,contentW,9);
-    y+=7;
-    // Reserve a compact signature area on the same A4 page; avoid splitting signatures onto page two.
-    if(y+43>274){
-      // Compress preceding vertical whitespace rather than moving signatures to another page.
-      y=Math.min(y,228);
-    }
+    y+=12;addPageIfNeeded(45);
     const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
     const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
     const colW=82;
