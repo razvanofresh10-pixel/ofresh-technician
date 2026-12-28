@@ -4536,16 +4536,29 @@ async function saveMaintenancePV(){
     y+=28;pdf.setDrawColor(90);pdf.line(left,y,left+colW,y);pdf.line(right-colW,y,right,y);
     y+=5;pdf.setFontSize(8);pdf.text("Semnătura tehnicianului",left+colW/2,y,{align:"center"});pdf.text("Semnătura reprezentantului clientului",right-colW/2,y,{align:"center"});
     pdf.setFontSize(7);pdf.setTextColor(90);pdf.text(String(p.pvNumber)+" • Proces verbal de mentenanță",105,287,{align:"center"});
+    // Fixează spațierea caracterelor în PDF.
+    if(typeof pdf.setCharSpace==="function")pdf.setCharSpace(0);
     const pdfDataUri=pdf.output("datauristring");
     const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
     if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
-    const result=await api({action:"savePV",interventionId:p.interventionId,pdfBase64:dataUrl,numarPV:p.pvNumber,operatiuni:operations,reprezentantNume:rep,reprezentantFunctie:role});
-    if(!result||result.success!==true||!result.pv)throw new Error(result?.error||"Supabase nu a confirmat salvarea PV-ului.");
-    window.__ofreshPVLastSaveSucceeded=true;
-    window.__ofreshPendingIntervention=null;window.__ofreshInterventionPhotos=[];
-    const link=result.pv.signed_url||"";
-    modal("Proces verbal salvat",'<div class="notice">Procesul verbal de mentenanță '+pvEscape(result.pv.numar_pv||p.pvNumber)+' a fost semnat și salvat în istoricul intervenției.</div>'+(link?'<p><a href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide procesul verbal PDF</a></p>':""),"Închide","closeModal()");
-    msg("Interventia si procesul verbal de mentenanta au fost salvate.",true);
+    // Pregătește descărcarea locală înainte de apelul de rețea.
+    const localPVName=(String(p.pvNumber||"Proces-verbal-mentenanta").replace(/[^a-zA-Z0-9._-]+/g,"-")||"Proces-verbal-mentenanta")+".pdf";
+    const localPVBlob=pdf.output("blob");
+    if(window.__ofreshLastPVDownloadUrl){try{URL.revokeObjectURL(window.__ofreshLastPVDownloadUrl);}catch(e){}}
+    window.__ofreshLastPVDownloadUrl=URL.createObjectURL(localPVBlob);
+    let result=null,cloudError="";
+    try{
+      result=await api({action:"savePV",interventionId:p.interventionId,pdfBase64:dataUrl,numarPV:p.pvNumber,operatiuni:operations,reprezentantNume:rep,reprezentantFunctie:role});
+      if(!result||result.success!==true||!result.pv)throw new Error(result?.error||"Supabase nu a confirmat salvarea PV-ului.");
+    }catch(uploadError){cloudError=uploadError?.message||"Salvarea în cloud a eșuat.";}
+    const saved=!!result?.pv;
+    if(saved){window.__ofreshPendingIntervention=null;window.__ofreshInterventionPhotos=[];}
+    const link=saved?(result.pv.signed_url||""):"";
+    modal(saved?"Proces verbal salvat":"PDF generat – salvare cloud eșuată",
+      (saved?'<div class="notice">Procesul verbal '+pvEscape(result.pv.numar_pv||p.pvNumber)+' a fost salvat în istoricul intervenției.</div>':'<div class="notice" style="background:#fff0ef;color:#a12b24">PDF-ul a fost generat pe laptop, dar nu a putut fi salvat în cloud: '+pvEscape(cloudError)+'</div>')+
+      '<p style="margin:16px 0"><a class="primaryButton" href="'+pvEscape(window.__ofreshLastPVDownloadUrl)+'" download="'+pvEscape(localPVName)+'">Descarcă PDF pe laptop</a></p>'+
+      (link?'<p><a href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide PDF-ul salvat în cloud</a></p>':""),"Închide","closeModal()");
+    msg(saved?"Interventia si procesul verbal de mentenanta au fost salvate.":"PDF-ul este disponibil pentru descărcare; salvarea în cloud trebuie reîncercată.",saved);
   }catch(e){console.error("[OFRESH PV]",e);msg(e?.message||"Nu am putut genera sau salva PV-ul.",false);if(btn){btn.disabled=false;btn.textContent="Reincearca salvarea PV";}}
 }
 
