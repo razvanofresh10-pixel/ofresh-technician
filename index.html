@@ -4374,10 +4374,10 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const rawOps=String(pending.rec["Operatiuni efectuate"]||"").trim();
   const splitPVOperations=value=>{
     if(!value)return [];
-    if(value.includes(","))return value.split(/,\\s*/).map(v=>v.replace(/^\\s*\\d{1,2}\\s*/,"").trim()).filter(Boolean);
-    const matches=[...value.matchAll(/(?:^|\\D)(\\d{1,2})(?=[A-ZĂÂÎȘȚ])/g)];
+    if(value.includes(","))return value.split(/,\s*/).map(v=>v.replace(/^\s*\d{1,2}\s*/,"").trim()).filter(Boolean);
+    const matches=[...value.matchAll(/(?:^|\D)(\d{1,2})(?=[A-ZĂÂÎȘȚ])/g)];
     if(matches.length>1)return matches.map((m,i)=>value.slice(m.index+m[0].length,matches[i+1]?.index??value.length).trim()).filter(Boolean);
-    return [value.replace(/^\\d{1,2}\\s*/,"").trim()].filter(Boolean);
+    return [value.replace(/^\d{1,2}\s*/,"").trim()].filter(Boolean);
   };
   const operations=splitPVOperations(rawOps);
   const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
