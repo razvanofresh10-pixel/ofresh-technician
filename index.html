@@ -2927,6 +2927,29 @@ async function openMaintenancePVFromHistory(interventionId){
   }catch(e){if(popup&&!popup.closed)popup.close();console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
 }
 
+async function regenerateMaintenancePVFromHistory(interventionId){
+  const id=String(interventionId||"").trim();
+  if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
+  const rows=Array.isArray(db.Interventii)?db.Interventii:[];
+  const row=rows.find(x=>String(x["ID Interventie"]||x["ID interventie"]||x.ID||x.id||"").trim()===id);
+  if(!row){msg("Interventia nu a fost gasita in istoricul incarcat. Reincarca pagina si incearca din nou.",false);return;}
+  const machineKeys=[row["ID Aparat"],row.aparatId,row.aparatID,row.AparatID,row["Serie Aparat"],row.Serie,row["Cod OFRESH"]].map(x=>String(x||"").trim()).filter(Boolean);
+  const machines=Array.isArray(db.Aparate)?db.Aparate:[];
+  const machine=machines.find(m=>machineKeys.some(k=>[m["ID Aparat"],m.idAparat,m.id,m.ID,m["Serie Aparat"],m.Serie,m["Cod OFRESH"]].some(v=>String(v||"").trim()===k)));
+  if(!machine){msg("Nu am gasit aparatul interventiei; nu pot reface PV-ul in siguranta.",false);return;}
+  const clientName=String(row.Client||row.client||row.locatie||row.Locatie||row["Nume locatie"]||machine.Client||machine.client_nume||machine.Locatie||"").trim();
+  const technician=String(row.tehnician||row.Tehnician||"").trim();
+  if(!clientName||!technician){msg("Lipseste clientul sau tehnicianul din interventia initiala. PV-ul vechi a ramas neatins.",false);return;}
+  try{
+    msg("Se pregateste refacerea PV-ului existent...",true);
+    const existing=await api({action:"getPV",interventionId:id});
+    if(!existing||existing.success!==true||!existing.pv)throw new Error(existing?.error||"Nu am gasit PV-ul salvat pentru aceasta interventie.");
+    const rawOps=row["Operatiuni efectuate"]||row.Operatiuni||row.operatiuni||"";
+    const pending={interventionId:id,pvNumber:existing.pv.numar_pv||("PV-"+new Date().getFullYear()+"-"+id.slice(0,8).toUpperCase()),rec:{...row,Data:row.Data||row.data||row["Data interventie"],"Operatiuni efectuate":Array.isArray(rawOps)?rawOps.join(", "):String(rawOps)}};
+    await openMaintenancePV(pending,machine,clientName,technician);
+    msg("PV-ul existent este pregatit pentru inlocuire. Completeaza reprezentantul si semnaturile; la salvare PDF-ul vechi va fi inlocuit.",true);
+  }catch(error){console.error("[OFRESH PV REGENERATE]",error);msg(error?.message||"Nu am putut pregati refacerea PV-ului.",false);}
+}
 async function ensureMainMaintenancePVStatus(rows){
   const cache=window.__ofreshMainMaintenancePVCache||(window.__ofreshMainMaintenancePVCache=new Map());
   if(window.__ofreshMainMaintenancePVStatusPromise)return window.__ofreshMainMaintenancePVStatusPromise;
@@ -3020,7 +3043,7 @@ function interventionsPage(){
    // PV-ul este returnat doar daca exista document salvat; API-ul nu creeaza PV pentru espresso/filler.
    const waterVisit=true;
    const pvIdAttr=JSON.stringify(id);
-   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit&&id&&window.__ofreshMainMaintenancePVCache?.get(String(id))?.signed_url?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Deschide proces verbal</button>`:"-"}</td></tr>`;
+   return `<tr><td>${esc(i.data||i.Data||"")}</td><td><strong>${esc(apparatus)}</strong></td><td>${esc(clientFor(i,m))}</td><td>${esc(i.tehnician||i.Tehnician||"")}</td><td>${esc(i.tipInterventie||i["Tip interventie"]||"")}</td><td style="white-space:normal;min-width:220px">${esc(operations)}</td><td>${esc(sf)}${next?`<div class="small">Urmator: ${esc(next)}</div>`:""}</td><td>${esc(i.urmatoareaInterventie||i["Urmatoarea interventie"]||"")}</td><td><span class="billingBadge ${bill?"":"billingNo"}">${bill?"DE FACTURAT":"NU SE FACTUREAZA"}</span></td><td>${linked.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${x.label}</a>`).join("<br>")||"-"}</td><td>${waterVisit&&id&&window.__ofreshMainMaintenancePVCache?.get(String(id))?.signed_url?`<button type="button" class="secondaryButton" onclick='openMaintenancePVFromHistory(${pvIdAttr})'>Deschide PV</button><button type="button" class="secondaryButton" style="margin-top:5px" onclick='regenerateMaintenancePVFromHistory(${pvIdAttr})'>Reface PV corectat</button>`:"-"}</td></tr>`;
  }).join("")}</tbody></table></div>${ofreshPager("changeInterventionPage",ofreshInterventionPage,sorted.length)}`:(!interventionsLoaded?'<div class="emptyState">Se incarca istoricul interventiilor...</div>':'<div class="emptyState">Nu exista interventii inregistrate.</div>')}</section>`;
 }
 function filtersPage(){
