@@ -4347,13 +4347,15 @@ async function openMaintenancePV(pending,m,clientName,technician){
   if(!String(clientName||"").trim())throw new Error("Numele clientului nu a fost preluat automat. Verifica asocierea aparatului cu clientul.");
   if(!String(serial||"").trim())throw new Error("Seria aparatului lipseste din fisa aparatului. Completeaza seria in Aparate inainte de PV.");
   if(!String(technician||"").trim())throw new Error("Numele tehnicianului nu a fost identificat din contul autentificat.");
-  const pvLogo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2264%22%20rx%3D%2261%22%20ry%3D%2262%22%20fill%3D%22%23050505%22%2F%3E%3Cpath%20d%3D%22M27%2049c7-17%2020-25%2034-28-3%2015-13%2025-34%2028z%22%20fill%3D%22%238fbd35%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2227%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3ECFresh%3C%2Ftext%3E%3C%2Fsvg%3E";
-  const operations=String(pending.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
-  const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
+  const pvLogo=document.querySelector('img.brandLogo[alt="OFRESH"]')?.src||document.querySelector('img[alt="OFRESH"]')?.src;
+  if(!pvLogo)throw new Error("Sigla OFRESH nu a putut fi identificata.");
+  const rawOperations=String(pending.rec["Operatiuni efectuate"]||"").trim();
+  const operations=rawOperations.split(/,\\s*|(?=\\d+(?=[A-ZĂÂÎȘȚ]))/).map(x=>x.replace(/^\\d+\\s*/,"").trim()).filter(Boolean);
+  const ops=operations.length?'<div style="margin-top:8px;border:1px solid #dce5e2;border-radius:6px;overflow:hidden">'+operations.map((x,i)=>'<div style="display:flex;align-items:flex-start;gap:12px;padding:9px 11px;border-bottom:1px solid #e3e9e7;line-height:1.45"><b style="flex:0 0 28px;color:#087f68">'+String(i+1).padStart(2,"0")+'</b><span>'+pvEscape(x)+'</span></div>').join("")+'</div>':'<p>Nu au fost bifate operatiuni.</p>';
   const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
     '<div style="display:grid;grid-template-columns:1fr 94px 1fr;gap:8px;align-items:center;border-bottom:3px double #555;padding:4px 0 14px">'+
     '<div style="font-size:11px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>'+
-    '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="width:88px;height:88px;object-fit:contain"></div>'+
+    '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="width:170px;height:72px;object-fit:contain"></div>'+
     '<div style="font-size:11px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div></div>'+
     '<h2 style="font-size:18px;text-align:center;margin:20px 0 5px">PROCES VERBAL DE MENTENANȚĂ</h2>'+
     '<div style="text-align:center;font-size:13px">Nr. P.V. '+pvEscape(pending.pvNumber)+'<br>Încheiat astăzi '+pvEscape(dateText)+'</div>'+
@@ -4433,7 +4435,7 @@ async function saveMaintenancePV(){
       </section>
       <section style="margin-top:24px">
         <p style="font-weight:700;margin-bottom:8px">Operațiuni de mentenanță efectuate:</p>
-        <table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5">__OPS__</table>
+        <div style="width:100%;margin-top:8px;border:1px solid #dce5e2;border-radius:6px;overflow:hidden;font-size:14px;line-height:1.5">__OPS__</div>
       </section>
       <p style="margin-top:42px;text-align:justify;line-height:1.8">Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi __DATE__ în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.</p>
       <section style="display:flex;gap:48px;margin-top:48px;text-align:center;align-items:flex-start">
@@ -4445,7 +4447,7 @@ async function saveMaintenancePV(){
     page.innerHTML=page.innerHTML.replaceAll("__PVNUMBER__",pvEscape(p.pvNumber)).replaceAll("__DATE__",pvEscape(date)).replaceAll("__CLIENT__",pvEscape(client)).replaceAll("__REP__",pvEscape(rep)).replaceAll("__ROLE__",pvEscape(role)).replaceAll("__TECH__",pvEscape(tech)).replaceAll("__ADDRESS__",pvEscape(address||"—")).replaceAll("__MODEL__",pvEscape(model||"Aparat de apă")).replaceAll("__SERIAL__",pvEscape(serial||"—")).replace("__OPS__",opsHtml).replace("__TECHSIG__",document.getElementById("pvTechnicianSignature").toDataURL("image/png")).replace("__CLIENTSIG__",document.getElementById("pvCustomerSignature").toDataURL("image/png"));
     document.body.appendChild(page);
     const logoImage=page.querySelector("header img");
-    if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla CFresh nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
+    if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla OFRESH nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight),scrollX:0,scrollY:0,logging:true});
     document.body.removeChild(page);
