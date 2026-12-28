@@ -4403,7 +4403,7 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
     '<div style="display:grid;grid-template-columns:1fr 112px 1fr;gap:8px;align-items:center;border-bottom:3px double #555;padding:4px 0 14px">'+
     '<div style="font-size:11px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>'+
-    '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="width:88px;height:88px;object-fit:contain"></div>'+
+    '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="display:block;width:100px;height:40px;object-fit:contain;margin:0 auto"></div>'+
     '<div style="font-size:11px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div></div>'+
     '<h2 style="font-size:18px;text-align:center;margin:20px 0 5px">PROCES VERBAL DE MENTENANȚĂ</h2>'+
     '<div style="text-align:center;font-size:13px">Nr. P.V. '+pvEscape(pending.pvNumber)+'<br>Încheiat astăzi '+pvEscape(dateText)+'</div>'+
@@ -4453,7 +4453,7 @@ async function saveMaintenancePV(){
     const clientPhone=clientRec.Telefon||clientRec.telefon||clientRec.Phone||"";
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
-    // Sigla rotunda CFresh, preluata dupa modelul PV furnizat.
+    // Sigla OFRESH originala, folosita fara redesenare sau decupare.
     const logo="data:image/webp;base64,UklGRr4GAABXRUJQVlA4WAoAAAAgAAAATwEAgwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg0AQAAHAhAJ0BKlABhAA+bTaWSSQjIiEiFqkAgA2JaW7hdKEe+hFsvA4G22i70DLUfQA8tT2VKzn4R+CXxX7b6Af0nfCflp6095+1dvGnIO5J1FO9+ta0APzH6EOfn+v9AAO8ALMFrdDUbZVf4/S5HWq0fNq5xO+UFBgh3n2j5tXOJ3ygoMDaJFNpXE75QUGBgtb6WaqHbrX/AaHPJBXyq+aE/Q/CwQFKjhKM3+i4IlcVTtvPsLJn23yHomlxXtHzaucTVeY+/5TZePVgIJ/NDFxfc5u1pXLy8QdzlS0dco7mT464FsrTa4nfKCgwQ7z7R82rnE75QUGCHefaPm1c4eDNbhRcI5ZlLMpZlLMpZlLMpZlLMpZfAAD+/pap5ET3gf52bANVAXPPUnOvgI6fyJrwumX/6T5SM8QjEewZjGXm8Rh5ONC5NP8hTrxu77cEZD2uTCdK3WvBRsmE/7f2Gr4HskKcgcYEInQdJauf4z2LpeLensTc+VDSz//ncfB/5MWCftJ3zvz7vC6Y8V5Yzfz/xry71dsWjf+nvB/4nMnm935hs7s+0hrrrYDElLQYS1U+1ZVOn0a2CbPYoxaFOHl9t/h9vtjnBfkrYQpbwpdBAdv2rHMDnx79HavQrNbtGHiymOfG/gafB6fR5qOFDNzadwfm/2C+V28/xdyL/TtL9w77/6qoxkt+NoT2VsJbuiyySjjuOGNuUasG5MzhvM759TtO/bSUfD2TNzT29Ik21apwtvSUNM2CzyPvMTxn2fdEnSS5OnSL6tYBKQ3/4rl5XFckB8E/nKdMXeugetcZQPLa+Z68BXvdpEN7tJ2pgbWmTjPxfiH2LA/MNqXy2FHyWUOrrHLIO5vuQxf/8zZwXKIHkJKGfP0jAydGlepalM7U/S0EUfYBSOIYp96nPzLw8KRHk9VX441OkHEN2aQAZRPLhzqzUwUhooAHMZJbMH3HHnpFIFgxZPk+zAL8md8f+KVbJoU1unXj1cKNIOFSbGnXEKQzEUqcHVSFLR3H2rifSM/+YS8g82e78JQPoHbKB54Ck9FMOYRkvSAeSXoN/23CI4Dks8/cmRZEkAemJ+fZDeTVe/gU3Be+TElnFbBABurrySU9nP2voNPph7hYXLUwHaf25wLq08R+xfDfpkg61rJgVsdf4uC67z6M4lWE+9VaXfr+DtR2LuKPg7TGHUfncAlxZRNkNmsdf0VinQTqDWoWfYpYug/5NA4CW5CmuH9mRlwkZPsfAd1+vH97ajRg7XvY+lmvixLmuWzB/M2XBb0TGBkHdshVeJjq47VQgYqJNv+Zia37qZYBe7ORyePCDO7ePy7nXEGUPekk6uJV73NAzv2H1CpO8BCK40meUZb/BJll2Qay9KhbHfkO0UxNJrwZwdSdSKDrKRK+7p8+Bv2svvnq5oN/s52qBQ2QQVWBw2HxWicG6aJxkO6iXngfqod30d2GvlJqvyDNr9Ol6/m2ZY3iLpIz70UJ9bGFvuiv1j9dEd6x6DnLHe/UBrwXMNDXswKYZ9mdCrV5RouymnU+Ce6kpOY64H5z2jAuxE+1gfbf2O535aLZygtC8BD7P5Hd4LakX9nOfK2AE9IjRZe4IWH6qG6/7HWjmN8gDm+bLksABtT2fk38f7edAAAA";
     const rawOperations=String(p.rec["Operatiuni efectuate"]||"").trim();
     const numberedOperations=[...rawOperations.matchAll(/(\d+)\s*([^0-9]+?)(?=\d+\s*|$)/g)];
@@ -4509,7 +4509,7 @@ async function saveMaintenancePV(){
     const logoPng=await drawLogo();
     pdf.setFont("helvetica","normal");pdf.setFontSize(8);
     pdf.text(["S.C. Vending Zone S.R.L.","+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"],left,18);
-    pdf.addImage(logoPng,"PNG",86,13,38,21);
+    pdf.addImage(logoPng,"PNG",87.5,15,35,13.75);
     pdf.text(["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"],right,18,{align:"right"});
     pdf.setDrawColor(90);pdf.setLineWidth(.35);pdf.line(left,40,right,40);
     y=51;pdf.setFont("helvetica","bold");pdf.setFontSize(15);pdf.text("PROCES VERBAL DE MENTENANȚĂ",105,y,{align:"center"});
