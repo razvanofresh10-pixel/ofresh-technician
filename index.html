@@ -4344,9 +4344,14 @@ function showInterventionSaveFeedback(message,success=false){
 }
 
 async function ensurePVLibraries(){
-  const load=(src)=>new Promise((resolve,reject)=>{const existing=[...document.scripts].find(x=>x.src===src);if(existing){if(existing.dataset.loaded==="1")return resolve();existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",reject,{once:true});return;}const el=document.createElement("script");el.src=src;el.onload=()=>{el.dataset.loaded="1";resolve();};el.onerror=()=>reject(new Error("Nu am putut incarca biblioteca PDF."));document.head.appendChild(el);});
-  if(!window.html2canvas)await load("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
-  if(!window.jspdf?.jsPDF)await load("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  const src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+  if(window.jspdf?.jsPDF)return;
+  await new Promise((resolve,reject)=>{
+    const existing=[...document.scripts].find(x=>x.src===src);
+    if(existing){existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",()=>reject(new Error("Nu am putut incarca biblioteca PDF.")),{once:true});return;}
+    const el=document.createElement("script");el.src=src;el.onload=resolve;el.onerror=()=>reject(new Error("Nu am putut incarca biblioteca PDF."));document.head.appendChild(el);
+  });
+  if(!window.jspdf?.jsPDF)throw new Error("Biblioteca PDF nu s-a initializat corect.");
 }
 function pvEscape(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function pvSignatureCanvas(id){
