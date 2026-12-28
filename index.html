@@ -858,8 +858,8 @@ async function ofreshSupabaseApi(action,payload={},role,retried=false){
   const token=(role==="filer"||role==="tehnician")?ofreshMobileSessionToken:(ofreshSupabaseSession?.access_token||ofreshMobileSessionToken);
   if(!token)throw new Error("Sesiunea Supabase lipseste. Autentifica-te din nou.");
   const targetFunction=action==="setUserStatus"?"ofresh-online-api":OFRESH_API_FUNCTION;
-  const controller=action==="filerSaveVisit"?new AbortController():null;
-  const saveTimeout=controller?setTimeout(()=>controller.abort(),30000):null;
+  const controller=(action==="filerSaveVisit"||action==="savePV")?new AbortController():null;
+  const saveTimeout=controller?setTimeout(()=>controller.abort(),action==="savePV"?45000:30000):null;
   let response;
   try{
     response=await fetch(OFRESH_SUPABASE_URL+"/functions/v1/"+targetFunction,{
@@ -868,7 +868,7 @@ async function ofreshSupabaseApi(action,payload={},role,retried=false){
       ...(controller?{signal:controller.signal}:{})
     });
   }catch(error){
-    if(controller&&error?.name==="AbortError")throw new Error("Supabase nu a raspuns in 30 de secunde. Interventia nu este confirmata. Apasa din nou Salveaza; aplicatia va verifica aceeasi cerere fara sa dubleze interventia.");
+    if(controller&&error?.name==="AbortError")throw new Error(action==="savePV"?"Salvarea procesului verbal a depasit 45 de secunde. Verifica conexiunea si reincearca; nu inchide fereastra pana nu primesti confirmarea.":"Supabase nu a raspuns in 30 de secunde. Interventia nu este confirmata. Apasa din nou Salveaza; aplicatia va verifica aceeasi cerere fara sa dubleze interventia.");
     throw error;
   }finally{if(saveTimeout)clearTimeout(saveTimeout);}
   if(response.status===401&&!retried&&ofreshSupabaseSession?.refresh_token){await ofreshRefreshSupabaseSession();return ofreshSupabaseApi(action,payload,role,true);}
