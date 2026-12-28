@@ -2927,7 +2927,13 @@ async function openMaintenancePVFromHistory(interventionId){
     const technician=String(rec.Tehnician||rec.tehnician||rec.Filler||pv.tehnician_nume||"Tehnician").trim();
     const pending={interventionId:id,rec,pvNumber:String(pv.numar_pv||"PV-"+new Date().getFullYear()+"-"+id.slice(-8))};
     await openMaintenancePV(pending,m,client,technician);
-    msg("PV-ul este pregatit pentru regenerare. Verifica datele si semneaza din nou pentru salvare.",true);
+    const repInput=document.getElementById("pvRepresentative");
+    const roleInput=document.getElementById("pvRole");
+    const savedRep=String(pv.reprezentant_nume||pv.reprezentantNume||"").trim();
+    const savedRole=String(pv.reprezentant_functie||pv.reprezentantFunctie||"").trim();
+    if(repInput&&savedRep){repInput.value=savedRep;const preview=document.getElementById("pvCustomerNamePreview");if(preview)preview.textContent=savedRep;}
+    if(roleInput&&savedRole)roleInput.value=savedRole;
+    msg("Datele reprezentantului au fost preluate. Semnaturile trebuie refacute pentru noul PDF.",true);
   }catch(e){console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut pregati regenerarea procesului verbal.",false);}
 }
 
@@ -4385,7 +4391,7 @@ async function openMaintenancePV(pending,m,clientName,technician){
   };
   const operations=splitPVOperations(rawOps);
   const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
-  const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
+  const body='<div style="background:#fff;color:#111;width:100%;max-width:900px;margin:0 auto;padding:24px 28px;box-sizing:border-box;font-family:Arial,sans-serif;line-height:1.5">'+
     '<div style="display:grid;grid-template-columns:1fr 94px 1fr;gap:8px;align-items:center;border-bottom:3px double #555;padding:4px 0 14px">'+
     '<div style="font-size:11px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>'+
     '<div style="text-align:center"><img src="'+pvEscape(pvLogo)+'" style="width:100px;height:100px;object-fit:contain"></div>'+
