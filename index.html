@@ -4344,14 +4344,32 @@ function showInterventionSaveFeedback(message,success=false){
 }
 
 async function ensurePVLibraries(){
-  const src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
   if(window.jspdf?.jsPDF)return;
-  await new Promise((resolve,reject)=>{
-    const existing=[...document.scripts].find(x=>x.src===src);
-    if(existing){existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",()=>reject(new Error("Nu am putut incarca biblioteca PDF.")),{once:true});return;}
-    const el=document.createElement("script");el.src=src;el.onload=resolve;el.onerror=()=>reject(new Error("Nu am putut incarca biblioteca PDF."));document.head.appendChild(el);
-  });
-  if(!window.jspdf?.jsPDF)throw new Error("Biblioteca PDF nu s-a initializat corect.");
+  const sources=[
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
+    "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"
+  ];
+  let lastError=null;
+  for(const src of sources){
+    try{
+      await new Promise((resolve,reject)=>{
+        const existing=[...document.scripts].find(x=>x.src===src);
+        if(existing?.dataset.pvLoaded==="1"&&window.jspdf?.jsPDF)return resolve();
+        const script=existing||document.createElement("script");
+        let settled=false;
+        const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.removeEventListener("load",onLoad);script.removeEventListener("error",onError);fn(value);};
+        const onLoad=()=>{script.dataset.pvLoaded="1";finish(resolve);};
+        const onError=()=>finish(reject,new Error("Nu s-a putut incarca biblioteca PDF de la "+src));
+        const timer=setTimeout(()=>finish(reject,new Error("Timp expirat la incarcarea bibliotecii PDF.")),12000);
+        script.addEventListener("load",onLoad,{once:true});
+        script.addEventListener("error",onError,{once:true});
+        if(!existing){script.src=src;script.async=true;document.head.appendChild(script);}
+      });
+      if(window.jspdf?.jsPDF)return;
+      throw new Error("Biblioteca PDF s-a incarcat, dar nu a initializat jsPDF.");
+    }catch(error){lastError=error;console.warn("[OFRESH PV] CDN PDF indisponibil",src,error);}
+  }
+  throw new Error("Nu pot incarca biblioteca pentru PDF. Verifica conexiunea si reincearca. "+(lastError?.message||""));
 }
 function pvEscape(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function pvSignatureCanvas(id){
