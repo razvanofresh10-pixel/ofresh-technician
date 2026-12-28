@@ -2912,20 +2912,23 @@ function commercialPage(){
 async function openMaintenancePVFromHistory(interventionId){
   const id=String(interventionId||"").trim();
   if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
-  const popup=window.open("about:blank","_blank");
-  if(popup){try{popup.opener=null;popup.document.write("<title>OFRESH - Proces verbal</title><p style='font:16px Arial;padding:24px'>Se incarca procesul verbal...</p>");}catch(e){}}
   try{
-    msg("Se incarca procesul verbal...",true);
+    msg("Se pregateste corectarea procesului verbal...",true);
     const result=await api({action:"getPV",interventionId:id});
-    if(!result||result.success!==true)throw new Error(result?.error||"Nu am putut verifica procesul verbal.");
+    if(!result||result.success!==true)throw new Error(result?.error||"Nu am putut verifica procesul verbal existent.");
     const pv=result.pv;
     if(!pv)throw new Error("Pentru aceasta interventie nu exista un proces verbal salvat.");
-    const link=String(pv.signed_url||"").trim();
-    if(!/^https:\/\//i.test(link))throw new Error("Procesul verbal exista, dar linkul PDF lipseste.");
-    if(popup&&!popup.closed)popup.location.replace(link);
-    else modal("Proces verbal de mentenanta",'<div class="notice">Proces verbal '+pvEscape(pv.numar_pv||"")+'<br>Client: '+pvEscape(pv.client_nume||"")+'</div><p><a class="primaryButton" href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide PDF-ul semnat</a></p>',"Inchide","closeModal()");
-    msg("Procesul verbal a fost deschis.",true);
-  }catch(e){if(popup&&!popup.closed)popup.close();console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
+    const rec=(Array.isArray(db.Interventii)?db.Interventii:[]).find(x=>String(x["ID Interventie"]||x["ID interventie"]||x.ID||x.id||"").trim()===id);
+    if(!rec)throw new Error("Interventia nu este incarcata in aplicatie. Reincarca istoricul si incearca din nou.");
+    const machineKey=String(rec["ID Aparat"]||rec.aparatId||rec["Cod OFRESH"]||rec.Serie||"").trim();
+    const m=(Array.isArray(db.Aparate)?db.Aparate:[]).find(x=>[machineId(x),x["ID Aparat"],x.idAparat,x.id,x["Cod OFRESH"],x.codOfresh,x.Serie,x["Serie Aparat"]].some(v=>String(v||"").trim()===machineKey));
+    if(!m)throw new Error("Nu am gasit aparatul asociat interventiei. Nu am modificat procesul verbal existent.");
+    const client=String(rec.Client||rec.client||rec.Locatie||rec["Nume locatie"]||machineClient(m)||pv.client_nume||"Client neidentificat").trim();
+    const technician=String(rec.Tehnician||rec.tehnician||rec.Filler||pv.tehnician_nume||"Tehnician").trim();
+    const pending={interventionId:id,rec,pvNumber:String(pv.numar_pv||"PV-"+new Date().getFullYear()+"-"+id.slice(-8))};
+    await openMaintenancePV(pending,m,client,technician);
+    msg("PV-ul este pregatit pentru regenerare. Verifica datele si semneaza din nou pentru salvare.",true);
+  }catch(e){console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut pregati regenerarea procesului verbal.",false);}
 }
 
 async function ensureMainMaintenancePVStatus(rows){
