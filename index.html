@@ -4350,7 +4350,7 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const pvLogo=document.querySelector('img.brandLogo[alt="OFRESH"]')?.src||document.querySelector('img[alt="OFRESH"]')?.src;
   if(!pvLogo)throw new Error("Sigla OFRESH nu a putut fi identificata.");
   const rawOperations=String(pending.rec["Operatiuni efectuate"]||"").trim();
-  const operations=rawOperations.split(/,\\s*|(?=\\d+(?=[A-ZĂÂÎȘȚ]))/).map(x=>x.replace(/^\\d+\\s*/,"").trim()).filter(Boolean);
+  const operations=rawOperations.split(/,\s*|(?=\d+(?=[A-ZĂÂÎȘȚ]))/).map(x=>x.replace(/^\d+\s*/,"").trim()).filter(Boolean);
   const ops=operations.length?'<div style="margin-top:8px;border:1px solid #dce5e2;border-radius:6px;overflow:hidden">'+operations.map((x,i)=>'<div style="display:flex;align-items:flex-start;gap:12px;padding:9px 11px;border-bottom:1px solid #e3e9e7;line-height:1.45"><b style="flex:0 0 28px;color:#087f68">'+String(i+1).padStart(2,"0")+'</b><span>'+pvEscape(x)+'</span></div>').join("")+'</div>':'<p>Nu au fost bifate operatiuni.</p>';
   const body='<div style="background:#fff;color:#111;padding:12px 4px;font-family:Arial,sans-serif;line-height:1.5">'+
     '<div style="display:grid;grid-template-columns:1fr 94px 1fr;gap:8px;align-items:center;border-bottom:3px double #555;padding:4px 0 14px">'+
