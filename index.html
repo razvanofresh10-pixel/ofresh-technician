@@ -4488,10 +4488,12 @@ async function saveMaintenancePV(){
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
     // Reset PDF character spacing before writing any text; setting it at the end is too late.
     if(typeof pdf.setCharSpace==="function")pdf.setCharSpace(0);
+    // Explicit PDF text-state reset for viewers that retain character spacing.
+    if(pdf.internal?.write)pdf.internal.write("0 Tc");
     const pageW=210,pageH=297,left=16,right=194,contentW=178;
     let y=14;
     const addPageIfNeeded=(needed=8)=>{if(y+needed>278){pdf.addPage();y=16;}};
-    const wrapped=(value,x,width,fontSize=10,bold=false,align)=>{pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(fontSize);const lines=pdf.splitTextToSize(String(value??""),width);for(const line of lines){addPageIfNeeded(fontSize*0.48+2);pdf.text(line,x,y,align?{align}:undefined);y+=fontSize*0.48+2;}return lines.length;};
+    const wrapped=(value,x,width,fontSize=9,bold=false,align)=>{pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(fontSize);if(typeof pdf.setCharSpace==="function")pdf.setCharSpace(0);const lines=pdf.splitTextToSize(String(value??""),width);for(const line of lines){addPageIfNeeded(fontSize*0.42+1.5);pdf.text(line,x,y,align?{align,charSpace:0}:{charSpace:0});y+=fontSize*0.42+1.5;}return lines.length;};
     const drawLogo=async()=>{
       const img=new Image();img.src=logo;
       await new Promise((resolve,reject)=>{if(img.complete&&img.naturalWidth)return resolve();img.onload=resolve;img.onerror=()=>reject(new Error("Sigla O'Fresh nu s-a putut pregati pentru PDF."));});
@@ -4522,11 +4524,13 @@ async function saveMaintenancePV(){
       pdf.setTextColor(20,20,20);pdf.setFont("helvetica","normal");pdf.setFontSize(9);
       const lines=pdf.splitTextToSize(operations[i],contentW-14);
       for(let j=0;j<lines.length;j++){addPageIfNeeded(6);pdf.text(lines[j],left+13,y+2);if(j<lines.length-1)y+=5;}
-      y+=8;
+      y+=6;
     }
-    y+=5;
+    y+=3;
     wrapped("Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.",left,contentW,9);
-    y+=12;addPageIfNeeded(45);
+    y+=5;
+    // Keep the signature block on the first A4 page after compacting the body layout.
+    if(y>226)y=226;
     const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
     const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
     const colW=82;
