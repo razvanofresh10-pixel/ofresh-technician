@@ -4397,11 +4397,11 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const rawOps=String(pending.rec["Operatiuni efectuate"]||"").trim();
   const splitPVOperations=value=>{
     if(!value)return [];
-    if(value.includes(","))return value.split(/,\\s*/).map(v=>v.replace(/^\\s*\\d{1,2}\\s*/,"").trim()).filter(Boolean);
-    const re=/(^|\\D)(\\d{1,2})(?=[A-ZĂÂÎȘȚ])/g;
+    if(value.includes(","))return value.split(/,\s*/).map(v=>v.replace(/^\s*\d{1,2}\s*/,"").trim()).filter(Boolean);
+    const re=/(^|\D)(\d{1,2})(?=[A-ZĂÂÎȘȚ])/g;
     const marks=[...value.matchAll(re)];
     if(marks.length>1)return marks.map((m,i)=>value.slice(m.index+m[1].length+m[2].length,marks[i+1]?marks[i+1].index+marks[i+1][1].length:value.length).trim()).filter(Boolean);
-    return [value.replace(/^\\s*\\d{1,2}\\s*/,"").trim()].filter(Boolean);
+    return [value.replace(/^\s*\d{1,2}\s*/,"").trim()].filter(Boolean);
   };
   const operations=splitPVOperations(rawOps);
   const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
@@ -4463,11 +4463,11 @@ async function saveMaintenancePV(){
     const rawOperations=String(p.rec["Operatiuni efectuate"]||"").trim();
     const splitOperations=value=>{
       if(!value)return [];
-      if(value.includes(","))return value.split(/,\\s*/).map(x=>x.replace(/^\\s*\\d{1,2}\\s*/,"").trim()).filter(Boolean);
-      const re=/(^|\\D)(\\d{1,2})(?=[A-ZĂÂÎȘȚ])/g;
+      if(value.includes(","))return value.split(/,\s*/).map(x=>x.replace(/^\s*\d{1,2}\s*/,"").trim()).filter(Boolean);
+      const re=/(^|\D)(\d{1,2})(?=[A-ZĂÂÎȘȚ])/g;
       const marks=[...value.matchAll(re)];
       if(marks.length>1)return marks.map((m,i)=>value.slice(m.index+m[1].length+m[2].length,marks[i+1]?marks[i+1].index+marks[i+1][1].length:value.length).trim()).filter(Boolean);
-      return [value.replace(/^\\s*\\d{1,2}\\s*/,"").trim()].filter(Boolean);
+      return [value.replace(/^\s*\d{1,2}\s*/,"").trim()].filter(Boolean);
     };
     const operations=splitOperations(rawOperations);
     const opsHtml=operations.length?operations.map((x,i)=>'<div style="display:flex;align-items:flex-start;gap:12px;padding:8px 10px;border-bottom:1px solid #e3e9e7;line-height:1.45"><span style="flex:0 0 25px;color:#087f68;font-weight:700">'+String(i+1).padStart(2,"0")+'</span><span style="flex:1">'+pvEscape(x)+'</span></div>').join(""):'<div style="padding:10px">Nu au fost bifate operatiuni.</div>';
