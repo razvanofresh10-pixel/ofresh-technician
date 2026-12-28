@@ -2908,11 +2908,60 @@ function commercialPage(){
     ${commercialDataLoading?'<section class="panel"><div class="emptyState">Se incarca datele portofoliului Comercial. Poti ramane in aceasta pagina; datele vor aparea automat.</div></section>':(commercialTab==='aparate'?commercialMachines():commercialTab==='filtre'?commercialFilters():commercialTab==='espresso'?commercialEspressoInterventions():commercialInterventions())}`;
 }
 
+async function ensurePVRepairPdfJs(){
+  if(window.pdfjsLib)return window.pdfjsLib;
+  await new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    script.onload=resolve;script.onerror=()=>reject(new Error("Nu s-a putut incarca modulul de verificare PDF."));
+    document.head.appendChild(script);
+  });
+  if(!window.pdfjsLib)throw new Error("Modulul PDF nu este disponibil.");
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  return window.pdfjsLib;
+}
+async function inspectAndExtractPVSavedSignatures(pdfUrl){
+  const pdfjs=await ensurePVRepairPdfJs();
+  const response=await fetch(pdfUrl,{cache:"no-store"});
+  if(!response.ok)throw new Error("Nu am putut descarca PDF-ul salvat pentru corectie.");
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  const doc=await pdfjs.getDocument({data:bytes}).promise;
+  const page=await doc.getPage(1);
+  const textContent=await page.getTextContent();
+  const textValue=textContent.items.map(x=>String(x.str||"")).join(" ").replace(/\\s+/g," ").toLowerCase();
+  const oldJoinedOperations=/1\\s*igienizare aparat\\s*2\\s*curatare rezervor/.test(textValue);
+  if(!oldJoinedOperations){await doc.destroy();return {outdated:false};}
+  const viewport=page.getViewport({scale:2});
+  const rendered=document.createElement("canvas");
+  rendered.width=Math.ceil(viewport.width);rendered.height=Math.ceil(viewport.height);
+  await page.render({canvasContext:rendered.getContext("2d"),viewport}).promise;
+  const crop=(x,y,w,h)=>{
+    const c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(rendered.width*w));c.height=Math.max(1,Math.round(rendered.height*h));
+    c.getContext("2d").drawImage(rendered,Math.round(rendered.width*x),Math.round(rendered.height*y),c.width,c.height,0,0,c.width,c.height);
+    return c.toDataURL("image/png");
+  };
+  const signatures={technician:crop(.17,.778,.23,.073),client:crop(.649,.778,.14,.073)};
+  await doc.destroy();
+  return {outdated:true,signatures};
+}
+async function putPVSignatureOnCanvas(canvasId,dataUrl){
+  const canvas=document.getElementById(canvasId);if(!canvas)throw new Error("Lipseste zona de semnatura "+canvasId+".");
+  const img=new Image();
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Nu am putut recupera semnatura existenta."));img.src=dataUrl;});
+  const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
+  const scale=Math.min((canvas.width-20)/img.width,(canvas.height-12)/img.height);
+  const w=img.width*scale,h=img.height*scale;
+  ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+}
+
 async function regenerateMaintenancePVFromHistory(interventionId){
   const id=String(interventionId||"").trim();
   if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
+  const popup=window.open("about:blank","_blank");
   try{
-    msg("Se pregateste regenerarea procesului verbal...",true);
+    msg("Se verifica procesul verbal salvat...",true);
     const row=(db.Interventii||[]).find(x=>String(x["ID Interventie"]||x["ID interventie"]||x.ID||x.id||"").trim()===id);
     if(!row)throw new Error("Interventia nu este incarcata in istoric. Reincarca pagina si incearca din nou.");
     const machineRef=String(row["ID Aparat"]||row.aparatId||row.aparatID||row.AparatID||"").trim();
@@ -2922,35 +2971,40 @@ async function regenerateMaintenancePVFromHistory(interventionId){
     if(!machine)throw new Error("Nu am gasit aparatul asociat interventiei. Nu am modificat datele existente.");
     const result=await api({action:"getPV",interventionId:id});
     if(!result||result.success!==true||!result.pv)throw new Error(result?.error||"Nu am gasit procesul verbal salvat.");
-    const pv=result.pv;
+    const pv=result.pv,link=String(pv.signed_url||"").trim();
+    if(!/^https:\\/\\//i.test(link))throw new Error("Procesul verbal exista, dar linkul PDF lipseste.");
+    const check=await inspectAndExtractPVSavedSignatures(link);
+    if(!check.outdated){
+      if(popup&&!popup.closed)popup.location.replace(link);else window.open(link,"_blank","noopener");
+      msg("Procesul verbal este deja in formatul corect.",true);return;
+    }
     const clientName=String(row.Client||row.client||row.Locatie||row.locatie||row["Nume locatie"]||machineClient(machine)||machine.Client||"").trim();
     const technician=String(row.Tehnician||row.tehnician||row["Nume tehnician"]||"").trim();
-    if(!clientName)throw new Error("Numele clientului lipseste din interventie.");
-    if(!technician)throw new Error("Numele tehnicianului lipseste din interventie.");
+    if(!clientName||!technician)throw new Error("Lipsesc datele clientului sau tehnicianului. PDF-ul vechi a ramas neatins.");
     const pending={interventionId:id,rec:row,pvNumber:String(pv.numar_pv||"")};
     window.__ofreshPendingIntervention=pending;
     await openMaintenancePV(pending,machine,clientName,technician);
-    msg("Completeaza reprezentantul si semnaturile, apoi salveaza. PDF-ul nou va inlocui documentul vechi pentru aceeasi interventie.",true);
-  }catch(e){console.error("[OFRESH PV REGENERATE]",e);msg(e?.message||"Nu am putut pregati regenerarea PV-ului.",false);}
+    const rep=document.getElementById("pvRepresentative"),role=document.getElementById("pvRole");
+    if(rep)rep.value=String(pv.reprezentant_nume||"");
+    if(role)role.value=String(pv.reprezentant_functie||"");
+    const previewName=document.getElementById("pvCustomerNamePreview");
+    if(previewName)previewName.textContent=String(pv.reprezentant_nume||"Reprezentant client");
+    await putPVSignatureOnCanvas("pvTechnicianSignature",check.signatures.technician);
+    await putPVSignatureOnCanvas("pvCustomerSignature",check.signatures.client);
+    msg("Se corecteaza PDF-ul existent si se pastreaza semnaturile...",true);
+    await saveMaintenancePV();
+    const saved=await api({action:"getPV",interventionId:id});
+    const corrected=String(saved?.pv?.signed_url||"").trim();
+    if(corrected&&popup&&!popup.closed)popup.location.replace(corrected);
+    else if(popup&&!popup.closed)popup.close();
+  }catch(e){
+    if(popup&&!popup.closed)popup.close();
+    console.error("[OFRESH PV REPAIR]",e);
+    msg(e?.message||"Nu am putut corecta procesul verbal salvat.",false);
+  }
 }
-
 async function openMaintenancePVFromHistory(interventionId){
-  const id=String(interventionId||"").trim();
-  if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
-  const popup=window.open("about:blank","_blank");
-  if(popup){try{popup.opener=null;popup.document.write("<title>OFRESH - Proces verbal</title><p style='font:16px Arial;padding:24px'>Se incarca procesul verbal...</p>");}catch(e){}}
-  try{
-    msg("Se incarca procesul verbal...",true);
-    const result=await api({action:"getPV",interventionId:id});
-    if(!result||result.success!==true)throw new Error(result?.error||"Nu am putut verifica procesul verbal.");
-    const pv=result.pv;
-    if(!pv)throw new Error("Pentru aceasta interventie nu exista un proces verbal salvat.");
-    const link=String(pv.signed_url||"").trim();
-    if(!/^https:\/\//i.test(link))throw new Error("Procesul verbal exista, dar linkul PDF lipseste.");
-    if(popup&&!popup.closed)popup.location.replace(link);
-    else modal("Proces verbal de mentenanta",'<div class="notice">Proces verbal '+pvEscape(pv.numar_pv||"")+'<br>Client: '+pvEscape(pv.client_nume||"")+'</div><p><a class="primaryButton" href="'+pvEscape(link)+'" target="_blank" rel="noopener">Deschide PDF-ul semnat</a></p>',"Inchide","closeModal()");
-    msg("Procesul verbal a fost deschis.",true);
-  }catch(e){if(popup&&!popup.closed)popup.close();console.error("[OFRESH PV HISTORY]",e);msg(e?.message||"Nu am putut deschide procesul verbal.",false);}
+  return regenerateMaintenancePVFromHistory(interventionId);
 }
 
 async function ensureMainMaintenancePVStatus(rows){
