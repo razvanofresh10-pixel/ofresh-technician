@@ -4486,6 +4486,8 @@ async function saveMaintenancePV(){
     // Generate the PDF directly with jsPDF instead of rasterizing the entire page with html2canvas.
     // This avoids browser capture failures that left the Save PV button in retry state.
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
+    // Reset PDF character spacing before writing any text; setting it at the end is too late.
+    if(typeof pdf.setCharSpace==="function")pdf.setCharSpace(0);
     const pageW=210,pageH=297,left=16,right=194,contentW=178;
     let y=14;
     const addPageIfNeeded=(needed=8)=>{if(y+needed>278){pdf.addPage();y=16;}};
@@ -4524,7 +4526,12 @@ async function saveMaintenancePV(){
     }
     y+=5;
     wrapped("Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.",left,contentW,9);
-    y+=12;addPageIfNeeded(45);
+    y+=7;
+    // Reserve a compact signature area on the same A4 page; avoid splitting signatures onto page two.
+    if(y+43>274){
+      // Compress preceding vertical whitespace rather than moving signatures to another page.
+      y=Math.min(y,228);
+    }
     const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
     const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
     const colW=82;
@@ -4536,8 +4543,6 @@ async function saveMaintenancePV(){
     y+=28;pdf.setDrawColor(90);pdf.line(left,y,left+colW,y);pdf.line(right-colW,y,right,y);
     y+=5;pdf.setFontSize(8);pdf.text("Semnătura tehnicianului",left+colW/2,y,{align:"center"});pdf.text("Semnătura reprezentantului clientului",right-colW/2,y,{align:"center"});
     pdf.setFontSize(7);pdf.setTextColor(90);pdf.text(String(p.pvNumber)+" • Proces verbal de mentenanță",105,287,{align:"center"});
-    // Fixează spațierea caracterelor în PDF.
-    if(typeof pdf.setCharSpace==="function")pdf.setCharSpace(0);
     const pdfDataUri=pdf.output("datauristring");
     const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
     if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
