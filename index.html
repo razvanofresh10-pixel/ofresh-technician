@@ -2908,6 +2908,7 @@ function commercialPage(){
     ${commercialDataLoading?'<section class="panel"><div class="emptyState">Se incarca datele portofoliului Comercial. Poti ramane in aceasta pagina; datele vor aparea automat.</div></section>':(commercialTab==='aparate'?commercialMachines():commercialTab==='filtre'?commercialFilters():commercialTab==='espresso'?commercialEspressoInterventions():commercialInterventions())}`;
 }
 
+// OFRESH PV production deployment: keep the single history action opening the saved signed PDF.
 async function openMaintenancePVFromHistory(interventionId){
   const id=String(interventionId||"").trim();
   if(!id){msg("Lipseste ID-ul interventiei.",false);return;}
