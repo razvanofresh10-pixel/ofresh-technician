@@ -4393,14 +4393,15 @@ async function openMaintenancePV(pending,m,clientName,technician){
   if(!String(clientName||"").trim())throw new Error("Numele clientului nu a fost preluat automat. Verifica asocierea aparatului cu clientul.");
   if(!String(serial||"").trim())throw new Error("Seria aparatului lipseste din fisa aparatului. Completeaza seria in Aparate inainte de PV.");
   if(!String(technician||"").trim())throw new Error("Numele tehnicianului nu a fost identificat din contul autentificat.");
-  const pvLogo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22600%22%20viewBox%3D%220%200%20600%20600%22%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22300%22%20r%3D%22285%22%20fill%3D%22%2311110f%22%20stroke%3D%22%23a8bd59%22%20stroke-width%3D%2212%22%2F%3E%3Cpath%20d%3D%22M92%20235%20C128%20132%20208%2083%20292%2078%20C270%20158%20204%20213%2092%20235Z%22%20fill%3D%22%23a8c94b%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22325%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%22145%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3EOFresh%3C%2Ftext%3E%3Ctext%20x%3D%22300%22%20y%3D%22405%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-style%3D%22italic%22%20font-size%3D%2248%22%20font-weight%3D%22bold%22%20fill%3D%22%23a8c94b%22%3EVending%20Solutions%3C%2Ftext%3E%3C%2Fsvg%3E";
+  const pvLogo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22600%22%20viewBox%3D%220%200%20600%20600%22%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22300%22%20r%3D%22285%22%20fill%3D%22%2311110f%22%20stroke%3D%22%23a8bd59%22%20stroke-width%3D%2212%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22325%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%22142%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3EO%26%2339%3BFresh%3C%2Ftext%3E%3Cpath%20d%3D%22M183%20155%20C220%2094%20269%2075%20318%2068%20C300%20123%20250%20155%20183%20155Z%22%20fill%3D%22%23a8c94b%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22405%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-style%3D%22italic%22%20font-size%3D%2248%22%20font-weight%3D%22bold%22%20fill%3D%22%23a8c94b%22%3EVending%20Solutions%3C%2Ftext%3E%3C%2Fsvg%3E";
   const rawOps=String(pending.rec["Operatiuni efectuate"]||"").trim();
   const splitPVOperations=value=>{
     if(!value)return [];
-    if(value.includes(","))return value.split(/,\s*/).map(v=>v.replace(/^\s*\d{1,2}\s*/,"").trim()).filter(Boolean);
-    const matches=[...value.matchAll(/(?:^|\D)(\d{1,2})(?=[A-ZĂÂÎȘȚ])/g)];
-    if(matches.length>1)return matches.map((m,i)=>value.slice(m.index+m[0].length,matches[i+1]?.index??value.length).trim()).filter(Boolean);
-    return [value.replace(/^\d{1,2}\s*/,"").trim()].filter(Boolean);
+    if(value.includes(","))return value.split(/,\\s*/).map(v=>v.replace(/^\\s*\\d{1,2}\\s*/,"").trim()).filter(Boolean);
+    const re=/(^|\\D)(\\d{1,2})(?=[A-ZĂÂÎȘȚ])/g;
+    const marks=[...value.matchAll(re)];
+    if(marks.length>1)return marks.map((m,i)=>value.slice(m.index+m[1].length+m[2].length,marks[i+1]?marks[i+1].index+marks[i+1][1].length:value.length).trim()).filter(Boolean);
+    return [value.replace(/^\\s*\\d{1,2}\\s*/,"").trim()].filter(Boolean);
   };
   const operations=splitPVOperations(rawOps);
   const ops=operations.length?operations.map((x,i)=>'<div style="display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #ddd"><b style="min-width:22px">'+(i+1)+'.</b><span>'+pvEscape(x)+'</span></div>').join(""):'<p>Nu au fost bifate operatiuni.</p>';
@@ -4457,18 +4458,18 @@ async function saveMaintenancePV(){
     const clientPhone=clientRec.Telefon||clientRec.telefon||clientRec.Phone||"";
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
-    // Sigla rotunda CFresh, preluata dupa modelul PV furnizat.
-    const logo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22600%22%20viewBox%3D%220%200%20600%20600%22%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22300%22%20r%3D%22285%22%20fill%3D%22%2311110f%22%20stroke%3D%22%23a8bd59%22%20stroke-width%3D%2212%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22315%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%22145%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3EOFresh%3C%2Ftext%3E%3Cpath%20d%3D%22M104%20244%20C150%20145%20220%20107%20286%2094%20C270%20166%20211%20220%20104%20244Z%22%20fill%3D%22%23a8c94b%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22405%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-style%3D%22italic%22%20font-size%3D%2248%22%20font-weight%3D%22bold%22%20fill%3D%22%23a8c94b%22%3EVending%20Solutions%3C%2Ftext%3E%3C%2Fsvg%3E";
+    // Sigla OFresh: O apostrof Fresh, cu frunza verde si sloganul Vending Solutions.
+    const logo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22600%22%20height%3D%22600%22%20viewBox%3D%220%200%20600%20600%22%3E%3Ccircle%20cx%3D%22300%22%20cy%3D%22300%22%20r%3D%22285%22%20fill%3D%22%2311110f%22%20stroke%3D%22%23a8bd59%22%20stroke-width%3D%2212%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22325%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%22142%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3EO%26%2339%3BFresh%3C%2Ftext%3E%3Cpath%20d%3D%22M183%20155%20C220%2094%20269%2075%20318%2068%20C300%20123%20250%20155%20183%20155Z%22%20fill%3D%22%23a8c94b%22%2F%3E%3Ctext%20x%3D%22300%22%20y%3D%22405%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-style%3D%22italic%22%20font-size%3D%2248%22%20font-weight%3D%22bold%22%20fill%3D%22%23a8c94b%22%3EVending%20Solutions%3C%2Ftext%3E%3C%2Fsvg%3E";
     const rawOperations=String(p.rec["Operatiuni efectuate"]||"").trim();
-    let operations=[];
-    if(rawOperations.includes(",")){
-      operations=rawOperations.split(/,\s*/).map(x=>x.replace(/^\s*\d{1,2}\s*/,"").trim()).filter(Boolean);
-    }else{
-      const markers=[...rawOperations.matchAll(/(?:^|\D)(\d{1,2})(?=[A-ZĂÂÎȘȚ])/g)];
-      if(markers.length>1){
-        operations=markers.map((m,i)=>rawOperations.slice(m.index+m[0].length,markers[i+1]?.index??rawOperations.length).trim()).filter(Boolean);
-      }else if(rawOperations) operations=[rawOperations.replace(/^\d{1,2}\s*/,"").trim()];
-    }
+    const splitOperations=value=>{
+      if(!value)return [];
+      if(value.includes(","))return value.split(/,\\s*/).map(x=>x.replace(/^\\s*\\d{1,2}\\s*/,"").trim()).filter(Boolean);
+      const re=/(^|\\D)(\\d{1,2})(?=[A-ZĂÂÎȘȚ])/g;
+      const marks=[...value.matchAll(re)];
+      if(marks.length>1)return marks.map((m,i)=>value.slice(m.index+m[1].length+m[2].length,marks[i+1]?marks[i+1].index+marks[i+1][1].length:value.length).trim()).filter(Boolean);
+      return [value.replace(/^\\s*\\d{1,2}\\s*/,"").trim()].filter(Boolean);
+    };
+    const operations=splitOperations(rawOperations);
     const opsHtml=operations.length?operations.map((x,i)=>'<div style="display:flex;align-items:flex-start;gap:12px;padding:8px 10px;border-bottom:1px solid #e3e9e7;line-height:1.45"><span style="flex:0 0 25px;color:#087f68;font-weight:700">'+String(i+1).padStart(2,"0")+'</span><span style="flex:1">'+pvEscape(x)+'</span></div>').join(""):'<div style="padding:10px">Nu au fost bifate operatiuni.</div>';
     const page=document.createElement("div");
     page.id="ofreshPvCapturePage";
