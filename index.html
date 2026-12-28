@@ -4318,9 +4318,32 @@ function showInterventionSaveFeedback(message,success=false){
 }
 
 async function ensurePVLibraries(){
-  const load=(src)=>new Promise((resolve,reject)=>{const existing=[...document.scripts].find(x=>x.src===src);if(existing){if(existing.dataset.loaded==="1")return resolve();existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",reject,{once:true});return;}const el=document.createElement("script");el.src=src;el.onload=()=>{el.dataset.loaded="1";resolve();};el.onerror=()=>reject(new Error("Nu am putut incarca biblioteca PDF."));document.head.appendChild(el);});
-  if(!window.html2canvas)await load("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
-  if(!window.jspdf?.jsPDF)await load("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  if(window.jspdf?.jsPDF)return;
+  const sources=[
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
+    "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"
+  ];
+  let lastError=null;
+  for(const src of sources){
+    try{
+      await new Promise((resolve,reject)=>{
+        const existing=[...document.scripts].find(x=>x.src===src);
+        if(existing?.dataset.pvLoaded==="1"&&window.jspdf?.jsPDF)return resolve();
+        const script=existing||document.createElement("script");
+        let settled=false;
+        const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);script.removeEventListener("load",onLoad);script.removeEventListener("error",onError);fn(value);};
+        const onLoad=()=>{script.dataset.pvLoaded="1";finish(resolve);};
+        const onError=()=>finish(reject,new Error("Nu s-a putut incarca biblioteca PDF de la "+src));
+        const timer=setTimeout(()=>finish(reject,new Error("Timp expirat la incarcarea bibliotecii PDF.")),12000);
+        script.addEventListener("load",onLoad,{once:true});
+        script.addEventListener("error",onError,{once:true});
+        if(!existing){script.src=src;script.async=true;document.head.appendChild(script);}
+      });
+      if(window.jspdf?.jsPDF)return;
+      throw new Error("Biblioteca PDF s-a incarcat, dar nu a initializat jsPDF.");
+    }catch(error){lastError=error;console.warn("[OFRESH PV] CDN PDF indisponibil",src,error);}
+  }
+  throw new Error("Nu pot incarca biblioteca pentru PDF. Verifica conexiunea si reincearca. "+(lastError?.message||""));
 }
 function pvEscape(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function pvSignatureCanvas(id){
@@ -4403,16 +4426,19 @@ async function saveMaintenancePV(){
     const clientPhone=clientRec.Telefon||clientRec.telefon||clientRec.Phone||"";
     const clientEmail=clientRec.Email||clientRec.email||"";
     const address=[m.Adresa||m.adresa||m.Locatie||m.locatie||m.Zona||m.zona||"",clientAddress].filter(Boolean).join(" • ");
-    // Sigla rotunda CFresh din modelul original al procesului-verbal de mentenanta.
-    const logo="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2264%22%20rx%3D%2261%22%20ry%3D%2262%22%20fill%3D%22%23050505%22%2F%3E%3Cpath%20d%3D%22M27%2049c7-17%2020-25%2034-28-3%2015-13%2025-34%2028z%22%20fill%3D%22%238fbd35%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2277%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-size%3D%2227%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%3ECFresh%3C%2Ftext%3E%3C%2Fsvg%3E";
-    const operations=String(p.rec["Operatiuni efectuate"]||"").split(",").map(x=>x.trim()).filter(Boolean);
-    const opsHtml=operations.length?operations.map((x,i)=>'<tr><td style="width:38px;padding:9px 10px;border-bottom:1px solid #dce5e2;text-align:center;color:#16836d;font-weight:700">'+(i+1)+'</td><td style="padding:9px 10px;border-bottom:1px solid #dce5e2">'+pvEscape(x)+'</td></tr>').join(""):'<tr><td colspan="2" style="padding:10px">Nu au fost bifate operatiuni.</td></tr>';
+    // Sigla rotunda CFresh, preluata dupa modelul PV furnizat.
+    const logo="data:image/webp;base64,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";
+    const rawOperations=String(p.rec["Operatiuni efectuate"]||"").trim();
+    const operations=rawOperations.split(/,\s*|(?=\d+(?=[A-ZĂÂÎȘȚ]))/).map(x=>x.replace(/^\d+\s*/,"").trim()).filter(Boolean);
+    const opsHtml=operations.length?operations.map((x,i)=>'<div style="display:flex;align-items:flex-start;gap:12px;padding:8px 10px;border-bottom:1px solid #e3e9e7;line-height:1.45"><span style="flex:0 0 25px;color:#087f68;font-weight:700">'+String(i+1).padStart(2,"0")+'</span><span style="flex:1">'+pvEscape(x)+'</span></div>').join(""):'<div style="padding:10px">Nu au fost bifate operatiuni.</div>';
     const page=document.createElement("div");
-    page.id="ofreshMaintenancePVRender";page.style.cssText="position:fixed;left:0;top:0;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;z-index:2147483647;pointer-events:none;";
+    page.id="ofreshPvCapturePage";
+    // Keep the source element invisible; html2canvas renders its visible clone in the viewport.
+    page.style.cssText="position:fixed;left:0;top:0;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;opacity:1;visibility:visible;pointer-events:none;z-index:2147483000";
     page.innerHTML=`
       <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding-bottom:16px;border-bottom:3px double #555">
         <div style="font-size:13px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
-        <div style="text-align:center"><img src="${logo}" style="width:108px;height:108px;object-fit:contain"></div>
+        <div style="text-align:center"><img src="${logo}" style="width:170px;height:72px;object-fit:contain"></div>
         <div style="font-size:13px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div>
       </header>
       <h1 style="font-size:21px;text-align:center;margin:34px 0 8px;letter-spacing:.25px">PROCES VERBAL DE MENTENANȚĂ</h1>
@@ -4429,7 +4455,7 @@ async function saveMaintenancePV(){
       </section>
       <section style="margin-top:24px">
         <p style="font-weight:700;margin-bottom:8px">Operațiuni de mentenanță efectuate:</p>
-        <table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5">__OPS__</table>
+        <div style="width:100%;margin-top:8px;border:1px solid #dce5e2;border-radius:6px;overflow:hidden;font-size:14px;line-height:1.5">__OPS__</div>
       </section>
       <p style="margin-top:42px;text-align:justify;line-height:1.8">Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi __DATE__ în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.</p>
       <section style="display:flex;gap:48px;margin-top:48px;text-align:center;align-items:flex-start">
@@ -4439,30 +4465,59 @@ async function saveMaintenancePV(){
       <div style="position:absolute;bottom:18px;left:62px;right:62px;border-top:1px solid #bbb;padding-top:7px;text-align:center;color:#555;font-size:11px">__PVNUMBER__ • Proces verbal de mentenanță</div>
     `;
     page.innerHTML=page.innerHTML.replaceAll("__PVNUMBER__",pvEscape(p.pvNumber)).replaceAll("__DATE__",pvEscape(date)).replaceAll("__CLIENT__",pvEscape(client)).replaceAll("__REP__",pvEscape(rep)).replaceAll("__ROLE__",pvEscape(role)).replaceAll("__TECH__",pvEscape(tech)).replaceAll("__ADDRESS__",pvEscape(address||"—")).replaceAll("__MODEL__",pvEscape(model||"Aparat de apă")).replaceAll("__SERIAL__",pvEscape(serial||"—")).replace("__OPS__",opsHtml).replace("__TECHSIG__",document.getElementById("pvTechnicianSignature").toDataURL("image/png")).replace("__CLIENTSIG__",document.getElementById("pvCustomerSignature").toDataURL("image/png"));
-    document.body.appendChild(page);
-    const logoImage=page.querySelector("header img");
-    if(logoImage){if(!logoImage.complete)await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=()=>reject(new Error("Sigla CFresh nu s-a putut incarca in PDF."));});if(logoImage.decode)await logoImage.decode();}
-    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    const canvas=await window.html2canvas(page,{scale:1.5,backgroundColor:"#ffffff",useCORS:true,allowTaint:false,windowWidth:794,windowHeight:Math.max(1123,page.scrollHeight),scrollX:0,scrollY:0,onclone:doc=>{const clone=doc.getElementById("ofreshMaintenancePVRender");if(clone){clone.style.left="0";clone.style.top="0";clone.style.opacity="1";clone.style.visibility="visible";}}});
-    let visiblePixels=0;const sample=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;for(let i=0;i<sample.length;i+=16){if(sample[i]<245||sample[i+1]<245||sample[i+2]<245){visiblePixels++;if(visiblePixels>30)break;}}
-    if(canvas.width<500||canvas.height<700||visiblePixels<30)throw new Error("PDF-ul a fost generat fara continut vizibil. Nu a fost salvat.");
-    document.body.removeChild(page);
+    // Generate the PDF directly with jsPDF instead of rasterizing the entire page with html2canvas.
+    // This avoids browser capture failures that left the Save PV button in retry state.
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
-    // Paginated A4 export: keep every maintenance operation and both signatures in the PDF.
-    const pageWidth=190,pageHeight=281;
-    const pxPerPage=Math.floor(canvas.width*pageHeight/pageWidth);
-    let offsetY=0,pageNo=0;
-    while(offsetY<canvas.height){
-      const sliceHeight=Math.min(pxPerPage,canvas.height-offsetY);
-      const slice=document.createElement("canvas");
-      slice.width=canvas.width;slice.height=sliceHeight;
-      slice.getContext("2d").drawImage(canvas,0,offsetY,canvas.width,sliceHeight,0,0,canvas.width,sliceHeight);
-      const sliceData=slice.toDataURL("image/jpeg",0.84);
-      const renderedHeight=sliceHeight*pageWidth/canvas.width;
-      if(pageNo>0)pdf.addPage();
-      pdf.addImage(sliceData,"JPEG",10,8,pageWidth,renderedHeight);
-      offsetY+=sliceHeight;pageNo++;
+    const pageW=210,pageH=297,left=16,right=194,contentW=178;
+    let y=14;
+    const addPageIfNeeded=(needed=8)=>{if(y+needed>278){pdf.addPage();y=16;}};
+    const wrapped=(value,x,width,fontSize=10,bold=false,align)=>{pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(fontSize);const lines=pdf.splitTextToSize(String(value??""),width);for(const line of lines){addPageIfNeeded(fontSize*0.48+2);pdf.text(line,x,y,align?{align}:undefined);y+=fontSize*0.48+2;}return lines.length;};
+    const drawLogo=async()=>{
+      const img=new Image();img.src=logo;
+      await new Promise((resolve,reject)=>{if(img.complete&&img.naturalWidth)return resolve();img.onload=resolve;img.onerror=()=>reject(new Error("Sigla O'Fresh nu s-a putut pregati pentru PDF."));});
+      const c=document.createElement("canvas");c.width=img.naturalWidth||200;c.height=img.naturalHeight||200;
+      c.getContext("2d").drawImage(img,0,0);return c.toDataURL("image/png");
+    };
+    const logoPng=await drawLogo();
+    pdf.setFont("helvetica","normal");pdf.setFontSize(8);
+    pdf.text(["S.C. Vending Zone S.R.L.","+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"],left,18);
+    pdf.addImage(logoPng,"PNG",88,8,28,28);
+    pdf.text(["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"],right,18,{align:"right"});
+    pdf.setDrawColor(90);pdf.setLineWidth(.35);pdf.line(left,40,right,40);
+    y=51;pdf.setFont("helvetica","bold");pdf.setFontSize(15);pdf.text("PROCES VERBAL DE MENTENANȚĂ",105,y,{align:"center"});
+    y+=8;pdf.setFont("helvetica","normal");pdf.setFontSize(10);pdf.text("Nr. P.V. "+String(p.pvNumber),105,y,{align:"center"});
+    y+=6;pdf.text("Încheiat astăzi "+date,105,y,{align:"center"});
+    y+=15;
+    wrapped("Între: "+client+", reprezentată de "+rep+", având funcția de "+role+", în calitate de client,",left,contentW,10);
+    y+=3;
+    wrapped("Și S.C. Vending Zone S.R.L., reprezentată de "+tech+", având funcția de tehnician, în calitate de prestator, s-a procedat la efectuarea lucrărilor de mentenanță asupra aparatului menționat mai jos.",left,contentW,10);
+    y+=7;
+    wrapped("Locația intervenției: "+(address||"—"),left,contentW,10,true);
+    wrapped("Aparat: "+(model||"Aparat de apă")+"     Serie: "+(serial||"—"),left,contentW,10);
+    wrapped("Data intervenției: "+date+"     Tehnician: "+tech,left,contentW,10);
+    y+=7;wrapped("Operațiuni de mentenanță efectuate:",left,contentW,10,true);
+    for(let i=0;i<operations.length;i++){
+      addPageIfNeeded(10);pdf.setDrawColor(220);pdf.setLineWidth(.2);pdf.line(left,y-3,right,y-3);
+      pdf.setFont("helvetica","bold");pdf.setTextColor(8,127,104);pdf.setFontSize(9);pdf.text(String(i+1).padStart(2,"0"),left+2,y+2);
+      pdf.setTextColor(20,20,20);pdf.setFont("helvetica","normal");pdf.setFontSize(9);
+      const lines=pdf.splitTextToSize(operations[i],contentW-14);
+      for(let j=0;j<lines.length;j++){addPageIfNeeded(6);pdf.text(lines[j],left+13,y+2);if(j<lines.length-1)y+=5;}
+      y+=8;
     }
+    y+=5;
+    wrapped("Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.",left,contentW,9);
+    y+=12;addPageIfNeeded(45);
+    const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
+    const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
+    const colW=82;
+    pdf.setFont("helvetica","bold");pdf.setFontSize(9);
+    pdf.text("Am confirmat efectuarea lucrărilor",left+colW/2,y,{align:"center"});
+    pdf.text("Am recepționat lucrările",right-colW/2,y,{align:"center"});
+    y+=6;pdf.setFont("helvetica","normal");pdf.text(tech,left+colW/2,y,{align:"center"});pdf.text(rep,right-colW/2,y,{align:"center"});
+    y+=3;pdf.addImage(techSig,"PNG",left+8,y,colW-16,25);pdf.addImage(clientSig,"PNG",right-colW+8,y,colW-16,25);
+    y+=28;pdf.setDrawColor(90);pdf.line(left,y,left+colW,y);pdf.line(right-colW,y,right,y);
+    y+=5;pdf.setFontSize(8);pdf.text("Semnătura tehnicianului",left+colW/2,y,{align:"center"});pdf.text("Semnătura reprezentantului clientului",right-colW/2,y,{align:"center"});
+    pdf.setFontSize(7);pdf.setTextColor(90);pdf.text(String(p.pvNumber)+" • Proces verbal de mentenanță",105,287,{align:"center"});
     const pdfDataUri=pdf.output("datauristring");
     const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
     if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
