@@ -1020,7 +1020,7 @@ function mergeClientDataFromLoadedSheets(){
   ofreshMergedClientiRef = db.Clienti;
 }
 
-async async function loadAdminDashboard(background=true){
+async function loadAdminDashboard(background=true){
   const dashboardStarted=performance.now();
   try{
     const data = await api({action:"dashboardData"});
@@ -3904,7 +3904,7 @@ function pvSignatureCanvas(id){
   const stop=()=>{drawing=false;last=null;};c.addEventListener("pointerup",stop);c.addEventListener("pointercancel",stop);
 }
 function pvCanvasHasInk(id){const c=document.getElementById(id);if(!c)return false;const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i]>0)return true;return false;}
-async async function openMaintenancePV(pending,m,clientName,technician){
+async function openMaintenancePV(pending,m,clientName,technician){
   window.__ofreshPVContext={pending,m,clientName,technician};
   const dateText=(pending.rec.Data||new Date().toISOString().slice(0,10)).split("-").reverse().join(".");
   const year=new Date().getFullYear();
@@ -3913,7 +3913,7 @@ async async function openMaintenancePV(pending,m,clientName,technician){
   modal("Proces verbal de mentenanta",body,"Genereaza si salveaza PV","saveMaintenancePV()");
   pvSignatureCanvas("pvCustomerSignature");pvSignatureCanvas("pvTechnicianSignature");
 }
-async async function saveMaintenancePV(){
+async function saveMaintenancePV(){
   const ctx=window.__ofreshPVContext;if(!ctx)return;
   const btn=document.getElementById("modalSaveBtn");if(btn){btn.disabled=true;btn.textContent="Se genereaza PDF...";}
   try{
