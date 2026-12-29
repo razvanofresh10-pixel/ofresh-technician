@@ -4489,7 +4489,7 @@ async function saveMaintenancePV(){
     const rule=(yy,color=line)=>{g.strokeStyle=color;g.lineWidth=.3;g.beginPath();g.moveTo(12,yy);g.lineTo(198,yy);g.stroke();};
     text("S.C. Vending Zone S.R.L.",12,y+2,9,"700");
     ["+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"].forEach((v,n)=>text(v,12,y+6+n*3,7));
-    try{const logoImage=new Image();logoImage.src="/cfresh-pv-logo.svg";if(logoImage.decode)await logoImage.decode();else await new Promise((ok,no)=>{logoImage.onload=ok;logoImage.onerror=no;});g.drawImage(logoImage,92,y-1,26,19);}catch(e){throw new Error("Nu am putut incarca sigla CFresh.");}
+    try{const logoImage=new Image();logoImage.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 128 128\"><ellipse cx=\"64\" cy=\"64\" rx=\"61\" ry=\"62\" fill=\"#050505\"/><path d=\"M27 49c7-17 20-25 34-28-3 15-13 25-34 28z\" fill=\"#8fbd35\"/><text x=\"64\" y=\"77\" text-anchor=\"middle\" font-family=\"Georgia,serif\" font-size=\"27\" font-weight=\"bold\" fill=\"#fff\">CFresh</text></svg>");if(logoImage.decode)await logoImage.decode();else await new Promise((ok,no)=>{logoImage.onload=ok;logoImage.onerror=no;});g.drawImage(logoImage,92,y-1,26,19);}catch(e){throw new Error("Nu am putut incarca sigla CFresh.");}
     ["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"].forEach((v,n)=>text(v,198,y+3+n*3,7,"400","right"));
     y+=22;rule(y,ink);y+=8;text("PROCES-VERBAL DE MENTENANȚĂ",105,y,13,"700","center");y+=5;
     text("Nr. "+String(p.pvNumber||""),105,y,8,"700","center");y+=4;text("Încheiat la data de "+date,105,y,8,"400","center");y+=7;
