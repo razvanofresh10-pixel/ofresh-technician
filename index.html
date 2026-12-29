@@ -4490,9 +4490,10 @@ async function saveMaintenancePV(){
     if(baseY+7>282)throw new Error("Datele intervenției sunt prea lungi pentru o pagină A4. Verifică adresa și operațiunile.");
     text("PV "+String(p.pvNumber||"")+"  |  Pagina 1 din 1",105,290,6.5,"400","center",muted);
     // Deseneaza sigla la final, deasupra tuturor elementelor, pentru a evita mascarea ei.
-    try{const logoImage=new Image();logoImage.src="/ofresh-pv-logo.jpg";if(logoImage.decode)await logoImage.decode();else await new Promise((ok,no)=>{logoImage.onload=ok;logoImage.onerror=no;});const logoScale=Math.min(18/logoImage.naturalWidth,18/logoImage.naturalHeight);const logoW=logoImage.naturalWidth*logoScale;const logoH=logoImage.naturalHeight*logoScale;g.drawImage(logoImage,105-logoW/2,11,logoW,logoH);}catch(e){throw new Error("Nu am putut încărca imaginea completă a siglei OFRESH.");}
     const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
     pdf.addImage(page.toDataURL("image/jpeg",0.96),"JPEG",0,0,210,297,undefined,"FAST");
+    // Adauga sigla direct in PDF, separat de canvas, pentru a evita orice zona de clipare.
+    try{const logoImage=new Image();logoImage.src="/ofresh-pv-logo.jpg";if(logoImage.decode)await logoImage.decode();else await new Promise((ok,no)=>{logoImage.onload=ok;logoImage.onerror=no;});const logoScale=Math.min(18/logoImage.naturalWidth,18/logoImage.naturalHeight);const logoW=logoImage.naturalWidth*logoScale;const logoH=logoImage.naturalHeight*logoScale;pdf.addImage(logoImage,"JPEG",105-logoW/2,11,logoW,logoH);}catch(e){throw new Error("Nu am putut insera sigla OFRESH completă în PDF.");}
     const pdfDataUri=pdf.output("datauristring");
     const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
     if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
