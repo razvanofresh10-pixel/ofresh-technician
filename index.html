@@ -4475,15 +4475,22 @@ async function saveMaintenancePV(){
     const ink=[35,43,48], muted=[90,100,105], accent=[0,112,94], line=[190,198,200], pale=[242,245,244];
     let y=17;
     const setFont=(style="normal",size=10)=>{pdf.setFont("helvetica",style);pdf.setFontSize(size);pdf.setTextColor(...ink);};
+    const drawLines=(lines,x,yy,lineHeight,align="left")=>{
+      (Array.isArray(lines)?lines:[lines]).forEach((line,index)=>{
+        pdf.text(String(line??""),x,yy+index*lineHeight,{align});
+      });
+    };
     const wrapped=(text,x,yy,width,size=10,style="normal",leading=1.35)=>{
-      setFont(style,size); const lines=pdf.splitTextToSize(String(text??""),width);
-      pdf.text(lines,x,yy,{baseline:"alphabetic",align:"left"});
-      return yy+lines.length*size*0.3528*leading;
+      setFont(style,size);
+      const lines=pdf.splitTextToSize(String(text??""),width);
+      const lineHeight=size*0.3528*leading;
+      drawLines(lines,x,yy,lineHeight);
+      return yy+lines.length*lineHeight;
     };
     const ensure=(height)=>{if(y+height>H-16){pdf.addPage();y=18;}};
     pdf.setDrawColor(...line);pdf.setLineWidth(.35);
     setFont("bold",10);pdf.text("S.C. Vending Zone S.R.L.",L,y);
-    setFont("normal",8);pdf.text(["+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"],L,y+5);
+    setFont("normal",8);drawLines(["+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"],L,y+5,3.2);
     try{
       const logoImage=new Image();
       logoImage.src=logo;
@@ -4497,7 +4504,7 @@ async function saveMaintenancePV(){
       logoCtx.drawImage(logoImage,0,0);
       pdf.addImage(logoCanvas.toDataURL("image/png"),"PNG",W/2-17,y-5,34,17,undefined,"FAST");
     }catch(e){throw new Error("Nu am putut insera sigla originală în PDF: "+(e?.message||"eroare imagine"));}
-    setFont("normal",8);pdf.text(["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"],W-R,y+2,{align:"right"});
+    setFont("normal",8);drawLines(["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"],W-R,y+2,3.2,"right");
     y+=24;pdf.setDrawColor(...ink);pdf.setLineWidth(.7);pdf.line(L,y,W-R,y);y+=12;
     setFont("bold",16);pdf.text("PROCES-VERBAL DE MENTENANȚĂ",W/2,y,{align:"center"});y+=7;
     setFont("bold",9);pdf.text("Nr. "+String(p.pvNumber||""),W/2,y,{align:"center"});y+=5;
@@ -4512,7 +4519,7 @@ async function saveMaintenancePV(){
       const valueLines=pdf.splitTextToSize(String(value),CW-57);const rh=Math.max(8,valueLines.length*4.2+3);ensure(rh+2);
       pdf.setFillColor(...pale);pdf.rect(L,y-4,54,rh,"F");pdf.setDrawColor(...line);pdf.rect(L,y-4,54,rh);pdf.rect(L+54,y-4,CW-54,rh);
       setFont("bold",8.5);pdf.text(label,L+3,y+1);
-      setFont("normal",8.5);pdf.text(valueLines,L+57,y+1);
+      setFont("normal",8.5);drawLines(valueLines,L+57,y+1,4.2);
       y+=rh;
     }
     y+=9;section("2. OPERAȚIUNI DE MENTENANȚĂ EFECTUATE");
@@ -4521,7 +4528,7 @@ async function saveMaintenancePV(){
         const lines=pdf.splitTextToSize(String(op),CW-18);const rh=Math.max(7,lines.length*4.3+2);ensure(rh+1);
         pdf.setDrawColor(...line);pdf.rect(L,y-4,CW,rh);
         setFont("bold",8.5);pdf.setTextColor(...accent);pdf.text(String(index+1)+".",L+3,y+1);
-        setFont("normal",8.5);pdf.setTextColor(...ink);pdf.text(lines,L+12,y+1);
+        setFont("normal",8.5);pdf.setTextColor(...ink);drawLines(lines,L+12,y+1,4.3);
         y+=rh;
       });
     }else{y=wrapped("Nu au fost bifate operațiuni.",L,y,CW,9)+4;}
