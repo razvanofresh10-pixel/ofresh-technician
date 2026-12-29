@@ -3937,8 +3937,10 @@ async async function saveMaintenancePV(){
     const canvas=await window.html2canvas(page,{scale:2,backgroundColor:"#ffffff",useCORS:true});
     document.body.removeChild(page);
     const pdf=new window.jspdf.jsPDF("p","mm","a4");
-    const width=190,height=canvas.height*width/canvas.width;
-    pdf.addImage(canvas.toDataURL("image/jpeg",0.94),"JPEG",10,8,width,Math.min(height,281));
+    const fitScale=Math.min(190/canvas.width,281/canvas.height);
+    const width=canvas.width*fitScale,height=canvas.height*fitScale;
+    const x=(210-width)/2,y=8+(281-height)/2;
+    pdf.addImage(canvas.toDataURL("image/jpeg",0.94),"JPEG",x,y,width,height);
     const dataUrl=pdf.output("datauristring");
     const result=await api({action:"savePV",interventionId:p.interventionId,pdfBase64:dataUrl,numarPV:p.pvNumber,operatiuni:operations,reprezentantNume:rep,reprezentantFunctie:role});
     if(!result||result.success!==true||!result.pv)throw new Error(result?.error||"Supabase nu a confirmat salvarea PV-ului.");
