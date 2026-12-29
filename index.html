@@ -4524,6 +4524,7 @@ async function saveMaintenancePV(){
     page.prepend(resetStyle);
     page.style.cssText="position:fixed;left:0;top:0;width:794px;min-height:1123px;height:auto;box-sizing:border-box;padding:40px 58px 34px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:14px;line-height:1.42;letter-spacing:normal;word-spacing:normal;text-transform:none;opacity:1;visibility:visible;pointer-events:none;z-index:2147483000;overflow:visible";
     document.body.appendChild(page);
+    page.style.height=Math.max(1123,page.scrollHeight+80)+"px";
     let pvPdfDocument;
     try{
       const logoImage=page.querySelector("header img");
