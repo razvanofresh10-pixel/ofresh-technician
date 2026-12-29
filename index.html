@@ -4489,10 +4489,12 @@ async function saveMaintenancePV(){
     const write=(value,x,yy,size=9,bold=false,opts={})=>{
       pdf.setFont("helvetica",bold?"bold":"normal");
       pdf.setFontSize(size);
-      pdf.text(String(value??""),x,yy,opts);
+      if(typeof pdf.setCharSpace==="function")pdf.setCharSpace(0);
+      pdf.text(String(value??""),x,yy,{...opts,charSpace:0});
     };
     const linesFor=(value,w,size=8.5,bold=false)=>{
       pdf.setFont("helvetica",bold?"bold":"normal");pdf.setFontSize(size);
+      if(typeof pdf.setCharSpace==="function")pdf.setCharSpace(0);
       return pdf.splitTextToSize(String(value??""),w);
     };
     const logoPng=await drawLogo();
