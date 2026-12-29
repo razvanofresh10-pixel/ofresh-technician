@@ -4471,13 +4471,14 @@ async function saveMaintenancePV(){
     const operations=parseMaintenanceOperations(p.rec["Operatiuni efectuate"]);
     // PDF nativ jsPDF: text real, randat cu font standard; fără captură HTML/canvas.
     pvPdfDocument=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
-    const pdf=pvPdfDocument, W=210, H=297, L=17, R=17, CW=W-L-R;
+    const pdf=pvPdfDocument, W=210, H=297, L=12, R=12, CW=W-L-R;
     const ink=[35,43,48], muted=[90,100,105], accent=[0,112,94], line=[190,198,200], pale=[242,245,244];
-    let y=17;
+    let y=12;
     const setFont=(style="normal",size=10)=>{pdf.setCharSpace(0);pdf.setFont("helvetica",style);pdf.setFontSize(size);pdf.setTextColor(...ink);};
+    const text=(...args)=>{const last=args[args.length-1];if(last&&typeof last==="object"&&!Array.isArray(last))args[args.length-1]={...last,charSpace:0,horizontalScale:1};else args.push({charSpace:0,horizontalScale:1});pdf.text(...args);};
     const drawLines=(lines,x,yy,lineHeight,align="left")=>{
       (Array.isArray(lines)?lines:[lines]).forEach((line,index)=>{
-        pdf.text(String(line??""),x,yy+index*lineHeight,{align});
+        text(String(line??""),x,yy+index*lineHeight,{align});
       });
     };
     const wrapped=(text,x,yy,width,size=10,style="normal",leading=1.35)=>{
@@ -4489,7 +4490,7 @@ async function saveMaintenancePV(){
     };
     const ensure=(height)=>{if(y+height>H-16){pdf.addPage();y=18;}};
     pdf.setDrawColor(...line);pdf.setLineWidth(.35);
-    setFont("bold",10);pdf.text("S.C. Vending Zone S.R.L.",L,y);
+    setFont("bold",10);text("S.C. Vending Zone S.R.L.",L,y);
     setFont("normal",8);drawLines(["+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"],L,y+5,3.2);
     try{
       const logoImage=new Image();
@@ -4505,47 +4506,47 @@ async function saveMaintenancePV(){
       pdf.addImage(logoCanvas.toDataURL("image/png"),"PNG",W/2-17,y-5,34,17,undefined,"FAST");
     }catch(e){throw new Error("Nu am putut insera sigla originală în PDF: "+(e?.message||"eroare imagine"));}
     setFont("normal",8);drawLines(["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"],W-R,y+2,3.2,"right");
-    y+=24;pdf.setDrawColor(...ink);pdf.setLineWidth(.7);pdf.line(L,y,W-R,y);y+=12;
-    setFont("bold",16);pdf.text("PROCES-VERBAL DE MENTENANȚĂ",W/2,y,{align:"center"});y+=7;
-    setFont("bold",9);pdf.text("Nr. "+String(p.pvNumber||""),W/2,y,{align:"center"});y+=5;
-    setFont("normal",9);pdf.text("Încheiat la data de "+date,W/2,y,{align:"center"});y+=12;
+    y+=19;pdf.setDrawColor(...ink);pdf.setLineWidth(.7);pdf.line(L,y,W-R,y);y+=12;
+    setFont("bold",16);text("PROCES-VERBAL DE MENTENANȚĂ",W/2,y,{align:"center"});y+=7;
+    setFont("bold",9);text("Nr. "+String(p.pvNumber||""),W/2,y,{align:"center"});y+=5;
+    setFont("normal",9);text("Încheiat la data de "+date,W/2,y,{align:"center"});y+=7;
     const intro="Între: "+client+", reprezentată de "+rep+", având funcția de "+role+".";
     y=wrapped(intro,L,y,CW,9.5,"normal",1.4)+3;
     y=wrapped("Și S.C. Vending Zone S.R.L., reprezentată de "+tech+", având funcția de Tehnician, s-a procedat la efectuarea lucrărilor de mentenanță asupra:",L,y,CW,9.5,"normal",1.4)+8;
-    const section=(label)=>{ensure(13);setFont("bold",10);pdf.setTextColor(...accent);pdf.text(label,L,y);y+=2;pdf.setDrawColor(...accent);pdf.setLineWidth(.45);pdf.line(L,y,W-R,y);y+=7;};
+    const section=(label)=>{ensure(13);setFont("bold",10);pdf.setTextColor(...accent);text(label,L,y);y+=2;pdf.setDrawColor(...accent);pdf.setLineWidth(.45);pdf.line(L,y,W-R,y);y+=7;};
     section("Locația intervenției:");
     const rows=[["Locația",address||"—"],["Echipamentul",model||"Aparat de apă"],["Seria",serial||"—"],["Data intervenției",date],["Tehnician",tech]];
     for(const [label,value] of rows){
-      const valueLines=pdf.splitTextToSize(String(value),CW-57);const rh=Math.max(8,valueLines.length*4.2+3);ensure(rh+2);
+      const valueLines=pdf.splitTextToSize(String(value),CW-57);const rh=Math.max(6.5,valueLines.length*3.6+2);ensure(rh+2);
       pdf.setFillColor(...pale);pdf.rect(L,y-4,54,rh,"F");pdf.setDrawColor(...line);pdf.rect(L,y-4,54,rh);pdf.rect(L+54,y-4,CW-54,rh);
-      setFont("bold",8.5);pdf.text(label,L+3,y+1);
-      setFont("normal",8.5);drawLines(valueLines,L+57,y+1,4.2);
+      setFont("bold",8.5);text(label,L+3,y+1);
+      setFont("normal",8.5);drawLines(valueLines,L+57,y+1,3.6);
       y+=rh;
     }
     y+=9;section("Operațiuni de mentenanță efectuate:");
     if(operations.length){
       operations.forEach((op,index)=>{
-        const lines=pdf.splitTextToSize(String(op),CW-18);const rh=Math.max(7,lines.length*4.3+2);ensure(rh+1);
+        const lines=pdf.splitTextToSize(String(op),CW-18);const rh=Math.max(5.8,lines.length*3.5+1.5);ensure(rh+1);
         pdf.setDrawColor(...line);pdf.rect(L,y-4,CW,rh);
-        setFont("bold",8.5);pdf.setTextColor(...accent);pdf.text(String(index+1)+".",L+3,y+1);
-        setFont("normal",8.5);pdf.setTextColor(...ink);drawLines(lines,L+12,y+1,4.3);
+        setFont("bold",8.5);pdf.setTextColor(...accent);text(String(index+1)+".",L+3,y+1);
+        setFont("normal",8.5);pdf.setTextColor(...ink);drawLines(lines,L+12,y+1,3.5);
         y+=rh;
       });
     }else{y=wrapped("Nu au fost bifate operațiuni.",L,y,CW,9)+4;}
-    y+=8;
+    y+=4;
     const closing="Prezentul Proces Verbal a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte.";
     const closingLines=pdf.splitTextToSize(closing,CW);const closingH=closingLines.length*4.5+3;
-    const sigH=30;ensure(closingH+sigH+10);
-    y=wrapped(closing,L,y,CW,8.5,"normal",1.25)+5;
-    const gap=12,col=(CW-gap)/2,sigY=y+5;
-    setFont("bold",9);pdf.text("Am confirmat efectuarea lucrărilor",L+col/2,y,{align:"center"});pdf.text("Am recepționat lucrările",L+col+gap+col/2,y,{align:"center"});
-    setFont("normal",8.5);pdf.text(tech,L+col/2,y+5,{align:"center"});pdf.text(rep,L+col+gap+col/2,y+5,{align:"center"});
+    const sigH=27;ensure(closingH+sigH+10);
+    y=wrapped(closing,L,y,CW,8,"normal",1.15)+3;
+    const gap=10,col=(CW-gap)/2,sigY=y+3;
+    setFont("bold",9);text("Am confirmat efectuarea lucrărilor",L+col/2,y,{align:"center"});text("Am recepționat lucrările",L+col+gap+col/2,y,{align:"center"});
+    setFont("normal",8.5);text(tech,L+col/2,y+5,{align:"center"});text(rep,L+col+gap+col/2,y+5,{align:"center"});
     const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
     const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
-    try{pdf.addImage(techSig,"PNG",L+5,sigY,col-10,14,undefined,"FAST");pdf.addImage(clientSig,"PNG",L+col+gap+5,sigY,col-10,14,undefined,"FAST");}catch(e){throw new Error("Nu am putut insera semnăturile în PDF.");}
-    const baseY=sigY+23;pdf.setDrawColor(...muted);pdf.line(L+5,baseY,L+col-5,baseY);pdf.line(L+col+gap+5,baseY,L+2*col+gap-5,baseY);
-    setFont("normal",8);pdf.text("Semnătura tehnicianului",L+col/2,baseY+5,{align:"center"});pdf.text("Semnătura reprezentantului",L+col+gap+col/2,baseY+5,{align:"center"});
-    const pages=pdf.getNumberOfPages();for(let n=1;n<=pages;n++){pdf.setPage(n);setFont("normal",7);pdf.setTextColor(...muted);pdf.text("PV "+String(p.pvNumber||"")+"  |  Pagina "+n+" din "+pages,W/2,H-8,{align:"center"});}
+    try{pdf.addImage(techSig,"PNG",L+5,sigY,col-10,12,undefined,"FAST");pdf.addImage(clientSig,"PNG",L+col+gap+5,sigY,col-10,14,undefined,"FAST");}catch(e){throw new Error("Nu am putut insera semnăturile în PDF.");}
+    const baseY=sigY+18;pdf.setDrawColor(...muted);pdf.line(L+5,baseY,L+col-5,baseY);pdf.line(L+col+gap+5,baseY,L+2*col+gap-5,baseY);
+    setFont("normal",8);text("Semnătura tehnicianului",L+col/2,baseY+4,{align:"center"});text("Semnătura reprezentantului",L+col+gap+col/2,baseY+5,{align:"center"});
+    const pages=pdf.getNumberOfPages();for(let n=1;n<=pages;n++){pdf.setPage(n);setFont("normal",7);pdf.setTextColor(...muted);text("PV "+String(p.pvNumber||"")+"  |  Pagina "+n+" din "+pages,W/2,H-8,{align:"center"});}
 
     const pdfDataUri=pvPdfDocument.output("datauristring");
     const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
