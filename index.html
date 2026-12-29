@@ -4363,8 +4363,8 @@ async function ensurePVLibraries(){
 function parseMaintenanceOperations(value){
   const raw=Array.isArray(value)?value.join(", "):String(value??"").trim();
   if(!raw)return [];
-  const cleanItem=value=>String(value??"").replace(/^\\s*\\d{1,2}[.)\\-]?\\s*/,"").trim();
-  const separated=raw.split(/[,;|\\n\\r]+/).map(cleanItem).filter(Boolean);
+  const cleanItem=value=>String(value??"").replace(/^\s*\d{1,2}[.)\-]?\s*/,"").trim();
+  const separated=raw.split(/[,;|\n\r]+/).map(cleanItem).filter(Boolean);
   if(separated.length>1)return separated;
   const known=[
     "Igienizare aparat","Curatare rezervor","Curatare tava / zona dozare","Schimbare filtru",
@@ -4376,8 +4376,7 @@ function parseMaintenanceOperations(value){
     "Inlocuire aparat","Inlocuire piese","Verificare aparat / testare",
     "Interventie la cerere client","Alte operatiuni de mentenanta"
   ];
-  const escapeRe=s=>s.split("").map(ch=>".*+?^$()|[]{}\\".includes(ch)?"\\\\"+ch:ch).join("");
-  const alternatives=[...new Set(known)].sort((a,b)=>b.length-a.length).map(escapeRe);
+  const alternatives=[...new Set(known)].sort((a,b)=>b.length-a.length);
   const matches=[...raw.matchAll(new RegExp(alternatives.join("|"),"gi"))];
   if(matches.length>1)return matches.map(m=>m[0].trim());
   if(matches.length===1){
