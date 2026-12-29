@@ -4469,63 +4469,6 @@ async function saveMaintenancePV(){
     // Sigla OFRESH originala, folosita fara redesenare sau decupare.
     const logo="data:image/webp;base64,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";
     const operations=parseMaintenanceOperations(p.rec["Operatiuni efectuate"]);
-    const opsHtml=operations.length?operations.map((x,i)=>'<div style="display:flex;align-items:flex-start;gap:12px;padding:8px 10px;border-bottom:1px solid #e3e9e7;line-height:1.45"><span style="flex:0 0 25px;color:#087f68;font-weight:700">'+String(i+1).padStart(2,"0")+'</span><span style="flex:1">'+pvEscape(x)+'</span></div>').join(""):'<div style="padding:10px">Nu au fost bifate operatiuni.</div>';
-    const page=document.createElement("div");
-    page.id="ofreshPvCapturePage";
-    // Keep the source element invisible; html2canvas renders its visible clone in the viewport.
-    page.style.cssText="position:fixed;left:0;top:0;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;opacity:1;visibility:visible;pointer-events:none;z-index:2147483000";
-    page.innerHTML=`
-      <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding:0 0 14px;border-bottom:2px solid #333">
-        <div style="font-size:11px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
-        <div style="text-align:center"><img src="${logo}" style="display:block;width:100px;height:48px;object-fit:contain;margin:0 auto"></div>
-        <div style="font-size:11px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div>
-      </header>
-      <div style="text-align:center;margin:24px 0 4px">
-        <h1 style="font-size:20px;line-height:1.25;margin:0;font-weight:700;letter-spacing:0">PROCES-VERBAL DE MENTENANȚĂ</h1>
-        <div style="font-size:13px;margin-top:9px;font-weight:700">Nr. __PVNUMBER__</div>
-        <div style="font-size:12px;margin-top:3px">Încheiat la data de __DATE__</div>
-      </div>
-      <section style="margin-top:28px;text-align:left;line-height:1.4;font-size:12px">
-        <p>Încheiat între <b>__CLIENT__</b>, în calitate de beneficiar, reprezentat(ă) prin <b>__REP__</b>, având funcția de <b>__ROLE__</b>, denumit(ă) în continuare „Beneficiarul”, și <b>S.C. Vending Zone S.R.L.</b>, în calitate de prestator, reprezentată prin <b>__TECH__</b>, tehnician, denumită în continuare „Prestatorul”.</p>
-        <p>În urma intervenției, părțile consemnează efectuarea lucrărilor de mentenanță asupra echipamentului identificat în prezentul document.</p>
-      </section>
-      <section style="margin-top:22px">
-        <h2 style="font-size:13px;margin:0 0 9px;padding-bottom:5px;border-bottom:1px solid #777">1. DATELE INTERVENȚIEI</h2>
-        <table style="width:100%;border-collapse:collapse;font-size:12px;line-height:1.45">
-          <tr><td style="width:27%;padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Locația</b></td><td style="padding:7px;border:1px solid #bbb">__ADDRESS__</td></tr>
-          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Echipamentul</b></td><td style="padding:7px;border:1px solid #bbb">__MODEL__</td></tr>
-          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Seria</b></td><td style="padding:7px;border:1px solid #bbb">__SERIAL__</td></tr>
-          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Data intervenției</b></td><td style="padding:7px;border:1px solid #bbb">__DATE__</td></tr>
-          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Tehnician</b></td><td style="padding:7px;border:1px solid #bbb">__TECH__</td></tr>
-        </table>
-      </section>
-      <section style="margin-top:22px">
-        <h2 style="font-size:13px;margin:0 0 9px;padding-bottom:5px;border-bottom:1px solid #777">2. OPERAȚIUNI DE MENTENANȚĂ EFECTUATE</h2>
-        <div style="width:100%;border:1px solid #bbb;font-size:12px;line-height:1.5">__OPS__</div>
-      </section>
-      <p style="margin-top:24px;text-align:left;line-height:1.4;font-size:12px">Prin semnarea prezentului proces-verbal, Beneficiarul confirmă efectuarea și recepționarea operațiunilor menționate. Documentul a fost întocmit în două exemplare, câte unul pentru fiecare parte.</p>
-      <section style="display:flex;gap:28px;margin-top:30px;text-align:center;align-items:flex-start;font-size:11px;line-height:1.45">
-        <div style="flex:1;min-width:0"><div style="font-weight:700">PRESTATOR</div><div style="margin-top:4px">__TECH__</div><img src="__TECHSIG__" style="display:block;width:100%;height:82px;object-fit:contain;margin:5px auto 0"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura tehnicianului</div></div>
-        <div style="flex:1;min-width:0"><div style="font-weight:700">BENEFICIAR</div><div style="margin-top:4px">__REP__</div><img src="__CLIENTSIG__" style="display:block;width:100%;height:82px;object-fit:contain;margin:5px auto 0"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura reprezentantului</div></div>
-      </section>
-      <div style="margin-top:22px;border-top:1px solid #bbb;padding-top:6px;text-align:center;color:#555;font-size:10px">__PVNUMBER__ · Proces-verbal de mentenanță</div>
-    `;
-    page.innerHTML=page.innerHTML.replaceAll("__PVNUMBER__",pvEscape(p.pvNumber)).replaceAll("__DATE__",pvEscape(date)).replaceAll("__CLIENT__",pvEscape(client)).replaceAll("__REP__",pvEscape(rep)).replaceAll("__ROLE__",pvEscape(role)).replaceAll("__TECH__",pvEscape(tech)).replaceAll("__ADDRESS__",pvEscape(address||"—")).replaceAll("__MODEL__",pvEscape(model||"Aparat de apă")).replaceAll("__SERIAL__",pvEscape(serial||"—")).replace("__OPS__",opsHtml).replace("__TECHSIG__",document.getElementById("pvTechnicianSignature").toDataURL("image/png")).replace("__CLIENTSIG__",document.getElementById("pvCustomerSignature").toDataURL("image/png"));
-    // Randăm aceeași pagină HTML folosită la previzualizare; nu redesenăm separat PDF-ul.
-    if(!window.html2canvas){
-      await new Promise((resolve,reject)=>{
-        const src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
-        const existing=[...document.scripts].find(x=>x.src===src);
-        if(existing?.dataset.pvLoaded==="1"&&window.html2canvas)return resolve();
-        const script=existing||document.createElement("script");let done=false;
-        const finish=(fn,value)=>{if(done)return;done=true;clearTimeout(timer);script.removeEventListener("load",onLoad);script.removeEventListener("error",onError);fn(value);};
-        const onLoad=()=>{script.dataset.pvLoaded="1";window.html2canvas?finish(resolve):finish(reject,new Error("Biblioteca de randare PDF nu s-a initializat."));};
-        const onError=()=>finish(reject,new Error("Nu s-a putut incarca biblioteca de randare PDF."));
-        const timer=setTimeout(()=>finish(reject,new Error("Timp expirat la incarcarea bibliotecii PDF.")),15000);
-        script.addEventListener("load",onLoad,{once:true});script.addEventListener("error",onError,{once:true});
-        if(!existing){script.src=src;script.async=true;document.head.appendChild(script);}
-      });
-    }
     // PDF nativ jsPDF: text real, randat cu font standard; fără captură HTML/canvas.
     pvPdfDocument=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
     const pdf=pvPdfDocument, W=210, H=297, L=17, R=17, CW=W-L-R;
@@ -4541,7 +4484,19 @@ async function saveMaintenancePV(){
     pdf.setDrawColor(...line);pdf.setLineWidth(.35);
     setFont("bold",10);pdf.text("S.C. Vending Zone S.R.L.",L,y);
     setFont("normal",8);pdf.text(["+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"],L,y+5);
-    try{pdf.addImage(logo,"WEBP",W/2-17,y-5,34,17,undefined,"FAST");}catch(e){console.warn("[OFRESH PV] Logo omitted",e);}
+    try{
+      const logoImage=new Image();
+      logoImage.src=logo;
+      if(typeof logoImage.decode==="function")await logoImage.decode();
+      else await new Promise((resolve,reject)=>{logoImage.onload=resolve;logoImage.onerror=reject;});
+      const logoCanvas=document.createElement("canvas");
+      logoCanvas.width=logoImage.naturalWidth||logoImage.width;
+      logoCanvas.height=logoImage.naturalHeight||logoImage.height;
+      const logoCtx=logoCanvas.getContext("2d");
+      if(!logoCtx||!logoCanvas.width||!logoCanvas.height)throw new Error("Sigla nu poate fi convertită.");
+      logoCtx.drawImage(logoImage,0,0);
+      pdf.addImage(logoCanvas.toDataURL("image/png"),"PNG",W/2-17,y-5,34,17,undefined,"FAST");
+    }catch(e){throw new Error("Nu am putut insera sigla originală în PDF: "+(e?.message||"eroare imagine"));}
     setFont("normal",8);pdf.text(["Șos. Chitila nr. 3","Sector 1, București","J2011001205400","RO 27995942"],W-R,y+2,{align:"right"});
     y+=24;pdf.setDrawColor(...ink);pdf.setLineWidth(.7);pdf.line(L,y,W-R,y);y+=12;
     setFont("bold",16);pdf.text("PROCES-VERBAL DE MENTENANȚĂ",W/2,y,{align:"center"});y+=7;
