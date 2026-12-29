@@ -1,9 +1,0 @@
-{
-  "name": "ofresh-app",
-  "compatibility_date": "2026-12-02",
-  "assets": {
-    "directory": "."
-  },
-  "previews": {}
-}
-// Deployment trigger: verified OFRESH Online release

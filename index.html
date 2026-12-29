@@ -4475,33 +4475,40 @@ async function saveMaintenancePV(){
     // Keep the source element invisible; html2canvas renders its visible clone in the viewport.
     page.style.cssText="position:fixed;left:0;top:0;width:794px;min-height:1123px;box-sizing:border-box;padding:46px 62px 38px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:15px;line-height:1.55;opacity:1;visibility:visible;pointer-events:none;z-index:2147483000";
     page.innerHTML=`
-      <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding-bottom:16px;border-bottom:3px double #555">
-        <div style="font-size:13px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
-        <div style="text-align:center"><img src="${logo}" style="width:170px;height:72px;object-fit:contain"></div>
-        <div style="font-size:13px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div>
+      <header style="display:grid;grid-template-columns:1fr 112px 1fr;align-items:center;gap:12px;padding:0 0 14px;border-bottom:2px solid #333">
+        <div style="font-size:11px;line-height:1.55">S.C. Vending Zone S.R.L.<br>+40.733.770.525<br>contact@ofresh.ro<br>www.ofresh.ro</div>
+        <div style="text-align:center"><img src="${logo}" style="display:block;width:100px;height:48px;object-fit:contain;margin:0 auto"></div>
+        <div style="font-size:11px;line-height:1.55;text-align:right">Șos. Chitila nr. 3<br>Sector 1, București<br>J2011001205400<br>RO 27995942</div>
       </header>
-      <h1 style="font-size:21px;text-align:center;margin:34px 0 8px;letter-spacing:.25px">PROCES VERBAL DE MENTENANȚĂ</h1>
-      <div style="text-align:center;font-size:15px">Nr. P.V. __PVNUMBER__</div>
-      <div style="text-align:center;font-size:15px;margin-top:5px">Încheiat astăzi __DATE__</div>
-      <section style="margin-top:42px;text-align:justify;line-height:1.8">
-        <p>Între: <b>__CLIENT__</b>, reprezentată de <b>__REP__</b>, având funcția de __ROLE__, în calitate de client,</p>
-        <p>Și S.C. Vending Zone S.R.L., reprezentată de <b>__TECH__</b>, având funcția de tehnician, în calitate de prestator, s-a procedat la efectuarea lucrărilor de mentenanță asupra aparatului menționat mai jos.</p>
+      <div style="text-align:center;margin:24px 0 4px">
+        <h1 style="font-size:20px;line-height:1.25;margin:0;font-weight:700;letter-spacing:0">PROCES-VERBAL DE MENTENANȚĂ</h1>
+        <div style="font-size:13px;margin-top:9px;font-weight:700">Nr. __PVNUMBER__</div>
+        <div style="font-size:12px;margin-top:3px">Încheiat la data de __DATE__</div>
+      </div>
+      <section style="margin-top:28px;text-align:justify;line-height:1.65;font-size:12px">
+        <p>Încheiat între <b>__CLIENT__</b>, în calitate de beneficiar, reprezentat(ă) prin <b>__REP__</b>, având funcția de <b>__ROLE__</b>, denumit(ă) în continuare „Beneficiarul”, și <b>S.C. Vending Zone S.R.L.</b>, în calitate de prestator, reprezentată prin <b>__TECH__</b>, tehnician, denumită în continuare „Prestatorul”.</p>
+        <p>În urma intervenției, părțile consemnează efectuarea lucrărilor de mentenanță asupra echipamentului identificat în prezentul document.</p>
       </section>
-      <section style="margin-top:24px;line-height:1.8">
-        <p><b>Locația intervenției:</b> __ADDRESS__</p>
-        <p><b>Aparat:</b> __MODEL__ &nbsp;&nbsp; <b>Serie:</b> __SERIAL__</p>
-        <p><b>Data intervenției:</b> __DATE__ &nbsp;&nbsp; <b>Tehnician:</b> __TECH__</p>
+      <section style="margin-top:22px">
+        <h2 style="font-size:13px;margin:0 0 9px;padding-bottom:5px;border-bottom:1px solid #777">1. DATELE INTERVENȚIEI</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;line-height:1.45">
+          <tr><td style="width:27%;padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Locația</b></td><td style="padding:7px;border:1px solid #bbb">__ADDRESS__</td></tr>
+          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Echipamentul</b></td><td style="padding:7px;border:1px solid #bbb">__MODEL__</td></tr>
+          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Seria</b></td><td style="padding:7px;border:1px solid #bbb">__SERIAL__</td></tr>
+          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Data intervenției</b></td><td style="padding:7px;border:1px solid #bbb">__DATE__</td></tr>
+          <tr><td style="padding:7px;border:1px solid #bbb;background:#f2f2f2"><b>Tehnician</b></td><td style="padding:7px;border:1px solid #bbb">__TECH__</td></tr>
+        </table>
       </section>
-      <section style="margin-top:24px">
-        <p style="font-weight:700;margin-bottom:8px">Operațiuni de mentenanță efectuate:</p>
-        <div style="width:100%;margin-top:8px;border:1px solid #dce5e2;border-radius:6px;overflow:hidden;font-size:14px;line-height:1.5">__OPS__</div>
+      <section style="margin-top:22px">
+        <h2 style="font-size:13px;margin:0 0 9px;padding-bottom:5px;border-bottom:1px solid #777">2. OPERAȚIUNI DE MENTENANȚĂ EFECTUATE</h2>
+        <div style="width:100%;border:1px solid #bbb;font-size:12px;line-height:1.5">__OPS__</div>
       </section>
-      <p style="margin-top:42px;text-align:justify;line-height:1.8">Prezentul Proces Verbal de Mentenanță a fost încheiat astăzi __DATE__ în două exemplare originale, câte unul pentru fiecare parte. Prin semnare, părțile confirmă efectuarea și recepționarea operațiunilor menționate.</p>
-      <section style="display:flex;gap:48px;margin-top:48px;text-align:center;align-items:flex-start">
-        <div style="flex:1"><div style="font-weight:700">Am confirmat efectuarea lucrărilor</div><div style="margin-top:8px">__TECH__</div><img src="__TECHSIG__" style="width:220px;height:100px;object-fit:contain;margin-top:6px"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura tehnicianului</div></div>
-        <div style="flex:1"><div style="font-weight:700">Am recepționat lucrările</div><div style="margin-top:8px">__REP__</div><img src="__CLIENTSIG__" style="width:220px;height:100px;object-fit:contain;margin-top:6px"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura reprezentantului clientului</div></div>
+      <p style="margin-top:24px;text-align:justify;line-height:1.65;font-size:12px">Prin semnarea prezentului proces-verbal, Beneficiarul confirmă efectuarea și recepționarea operațiunilor menționate. Documentul a fost întocmit în două exemplare, câte unul pentru fiecare parte.</p>
+      <section style="display:flex;gap:28px;margin-top:30px;text-align:center;align-items:flex-start;font-size:11px;line-height:1.45">
+        <div style="flex:1;min-width:0"><div style="font-weight:700">PRESTATOR</div><div style="margin-top:4px">__TECH__</div><img src="__TECHSIG__" style="display:block;width:100%;height:82px;object-fit:contain;margin:5px auto 0"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura tehnicianului</div></div>
+        <div style="flex:1;min-width:0"><div style="font-weight:700">BENEFICIAR</div><div style="margin-top:4px">__REP__</div><img src="__CLIENTSIG__" style="display:block;width:100%;height:82px;object-fit:contain;margin:5px auto 0"><div style="border-top:1px solid #555;margin-top:4px;padding-top:5px">Semnătura reprezentantului</div></div>
       </section>
-      <div style="position:absolute;bottom:18px;left:62px;right:62px;border-top:1px solid #bbb;padding-top:7px;text-align:center;color:#555;font-size:11px">__PVNUMBER__ • Proces verbal de mentenanță</div>
+      <div style="margin-top:22px;border-top:1px solid #bbb;padding-top:6px;text-align:center;color:#555;font-size:10px">__PVNUMBER__ · Proces-verbal de mentenanță</div>
     `;
     page.innerHTML=page.innerHTML.replaceAll("__PVNUMBER__",pvEscape(p.pvNumber)).replaceAll("__DATE__",pvEscape(date)).replaceAll("__CLIENT__",pvEscape(client)).replaceAll("__REP__",pvEscape(rep)).replaceAll("__ROLE__",pvEscape(role)).replaceAll("__TECH__",pvEscape(tech)).replaceAll("__ADDRESS__",pvEscape(address||"—")).replaceAll("__MODEL__",pvEscape(model||"Aparat de apă")).replaceAll("__SERIAL__",pvEscape(serial||"—")).replace("__OPS__",opsHtml).replace("__TECHSIG__",document.getElementById("pvTechnicianSignature").toDataURL("image/png")).replace("__CLIENTSIG__",document.getElementById("pvCustomerSignature").toDataURL("image/png"));
     // Randăm aceeași pagină HTML folosită la previzualizare; nu redesenăm separat PDF-ul.
