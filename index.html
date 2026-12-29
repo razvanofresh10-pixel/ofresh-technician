@@ -4406,8 +4406,14 @@ async function openMaintenancePV(pending,m,clientName,technician){
   const pvDialog=document.querySelector("#modalRoot .modal");
   if(pvBackdrop)pvBackdrop.classList.add("ofreshInterventionModal");
   if(pvDialog)pvDialog.classList.add("ofreshInterventionDialog");
+  const pvDialog=document.querySelector("#modalRoot .modal");
+  const pvFooter=document.querySelector("#modalRoot .modalFooter");
   const pvSaveButton=document.getElementById("modalSaveBtn");
-  if(pvSaveButton){pvSaveButton.style.display="inline-flex";pvSaveButton.style.visibility="visible";pvSaveButton.style.opacity="1";pvSaveButton.style.minHeight="54px";pvSaveButton.textContent="Generează și salvează PDF";}
+  if(pvDialog){pvDialog.style.display="flex";pvDialog.style.flexDirection="column";pvDialog.style.maxHeight="92vh";pvDialog.style.overflow="hidden";}
+  const pvBody=pvDialog?.querySelector(".modalBody");
+  if(pvBody){pvBody.style.flex="1 1 auto";pvBody.style.minHeight="0";pvBody.style.overflowY="auto";}
+  if(pvFooter){pvFooter.style.display="flex";pvFooter.style.flex="0 0 auto";pvFooter.style.position="sticky";pvFooter.style.bottom="0";pvFooter.style.zIndex="2147483647";pvFooter.style.visibility="visible";pvFooter.style.opacity="1";pvFooter.style.background="#fff";}
+  if(pvSaveButton){pvSaveButton.type="button";pvSaveButton.style.display="inline-flex";pvSaveButton.style.visibility="visible";pvSaveButton.style.opacity="1";pvSaveButton.style.flex="1 1 0";pvSaveButton.style.minHeight="54px";pvSaveButton.style.position="relative";pvSaveButton.style.zIndex="2147483647";pvSaveButton.textContent="Generează și salvează PDF";}
   pvSignatureCanvas("pvCustomerSignature");pvSignatureCanvas("pvTechnicianSignature");
   document.getElementById("pvRepresentative")?.addEventListener("input",e=>{const el=document.getElementById("pvCustomerNamePreview");if(el)el.textContent=e.target.value||"Reprezentant client";});
 }
