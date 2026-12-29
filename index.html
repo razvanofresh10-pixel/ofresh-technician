@@ -4474,7 +4474,7 @@ async function saveMaintenancePV(){
     const pdf=pvPdfDocument, W=210, H=297, L=17, R=17, CW=W-L-R;
     const ink=[35,43,48], muted=[90,100,105], accent=[0,112,94], line=[190,198,200], pale=[242,245,244];
     let y=17;
-    const setFont=(style="normal",size=10)=>{pdf.setFont("helvetica",style);pdf.setFontSize(size);pdf.setTextColor(...ink);};
+    const setFont=(style="normal",size=10)=>{pdf.setCharSpace(0);pdf.setFont("helvetica",style);pdf.setFontSize(size);pdf.setTextColor(...ink);};
     const drawLines=(lines,x,yy,lineHeight,align="left")=>{
       (Array.isArray(lines)?lines:[lines]).forEach((line,index)=>{
         pdf.text(String(line??""),x,yy+index*lineHeight,{align});
@@ -4535,14 +4535,14 @@ async function saveMaintenancePV(){
     y+=8;
     const closing="Prezentul Proces Verbal a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte.";
     const closingLines=pdf.splitTextToSize(closing,CW);const closingH=closingLines.length*4.5+3;
-    const sigH=43;ensure(closingH+sigH+16);
-    y=wrapped(closing,L,y,CW,9,"normal",1.4)+12;
-    const gap=12,col=(CW-gap)/2,sigY=y+8;
+    const sigH=30;ensure(closingH+sigH+10);
+    y=wrapped(closing,L,y,CW,8.5,"normal",1.25)+5;
+    const gap=12,col=(CW-gap)/2,sigY=y+5;
     setFont("bold",9);pdf.text("Am confirmat efectuarea lucrărilor",L+col/2,y,{align:"center"});pdf.text("Am recepționat lucrările",L+col+gap+col/2,y,{align:"center"});
     setFont("normal",8.5);pdf.text(tech,L+col/2,y+5,{align:"center"});pdf.text(rep,L+col+gap+col/2,y+5,{align:"center"});
     const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
     const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
-    try{pdf.addImage(techSig,"PNG",L+5,sigY,col-10,20,undefined,"FAST");pdf.addImage(clientSig,"PNG",L+col+gap+5,sigY,col-10,20,undefined,"FAST");}catch(e){throw new Error("Nu am putut insera semnăturile în PDF.");}
+    try{pdf.addImage(techSig,"PNG",L+5,sigY,col-10,14,undefined,"FAST");pdf.addImage(clientSig,"PNG",L+col+gap+5,sigY,col-10,14,undefined,"FAST");}catch(e){throw new Error("Nu am putut insera semnăturile în PDF.");}
     const baseY=sigY+23;pdf.setDrawColor(...muted);pdf.line(L+5,baseY,L+col-5,baseY);pdf.line(L+col+gap+5,baseY,L+2*col+gap-5,baseY);
     setFont("normal",8);pdf.text("Semnătura tehnicianului",L+col/2,baseY+5,{align:"center"});pdf.text("Semnătura reprezentantului",L+col+gap+col/2,baseY+5,{align:"center"});
     const pages=pdf.getNumberOfPages();for(let n=1;n<=pages;n++){pdf.setPage(n);setFont("normal",7);pdf.setTextColor(...muted);pdf.text("PV "+String(p.pvNumber||"")+"  |  Pagina "+n+" din "+pages,W/2,H-8,{align:"center"});}
