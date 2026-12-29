@@ -3933,7 +3933,9 @@ async function saveMaintenancePV(){
     const width=canvas.width*fitScale,height=canvas.height*fitScale;
     const x=(210-width)/2,y=8+(281-height)/2;
     pdf.addImage(canvas.toDataURL("image/jpeg",0.94),"JPEG",x,y,width,height);
-    const dataUrl=pdf.output("datauristring");
+    const pdfDataUri=pdf.output("datauristring");
+    const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
+    if(!dataUrl||!dataUrl.startsWith("JVBER"))throw new Error("PDF-ul generat nu are un continut valid.");
     const result=await api({action:"savePV",interventionId:p.interventionId,pdfBase64:dataUrl,numarPV:p.pvNumber,operatiuni:operations,reprezentantNume:rep,reprezentantFunctie:role});
     if(!result||result.success!==true||!result.pv)throw new Error(result?.error||"Supabase nu a confirmat salvarea PV-ului.");
     window.__ofreshPendingIntervention=null;window.__ofreshInterventionPhotos=[];
