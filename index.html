@@ -4509,11 +4509,11 @@ async function saveMaintenancePV(){
     setFont("bold",16);pdf.text("PROCES-VERBAL DE MENTENANȚĂ",W/2,y,{align:"center"});y+=7;
     setFont("bold",9);pdf.text("Nr. "+String(p.pvNumber||""),W/2,y,{align:"center"});y+=5;
     setFont("normal",9);pdf.text("Încheiat la data de "+date,W/2,y,{align:"center"});y+=12;
-    const intro="Încheiat între "+client+", în calitate de beneficiar, reprezentat(ă) prin "+rep+", având funcția de "+role+", denumit(ă) în continuare Beneficiarul, și S.C. Vending Zone S.R.L., în calitate de prestator, reprezentată prin "+tech+", tehnician, denumită în continuare Prestatorul.";
+    const intro="Între: "+client+", reprezentată de "+rep+", având funcția de "+role+".";
     y=wrapped(intro,L,y,CW,9.5,"normal",1.4)+3;
-    y=wrapped("În urma intervenției, părțile consemnează efectuarea lucrărilor de mentenanță asupra echipamentului identificat în prezentul document.",L,y,CW,9.5,"normal",1.4)+8;
+    y=wrapped("Și S.C. Vending Zone S.R.L., reprezentată de "+tech+", având funcția de Tehnician, s-a procedat la efectuarea lucrărilor de mentenanță asupra:",L,y,CW,9.5,"normal",1.4)+8;
     const section=(label)=>{ensure(13);setFont("bold",10);pdf.setTextColor(...accent);pdf.text(label,L,y);y+=2;pdf.setDrawColor(...accent);pdf.setLineWidth(.45);pdf.line(L,y,W-R,y);y+=7;};
-    section("1. DATELE INTERVENȚIEI");
+    section("Locația intervenției:");
     const rows=[["Locația",address||"—"],["Echipamentul",model||"Aparat de apă"],["Seria",serial||"—"],["Data intervenției",date],["Tehnician",tech]];
     for(const [label,value] of rows){
       const valueLines=pdf.splitTextToSize(String(value),CW-57);const rh=Math.max(8,valueLines.length*4.2+3);ensure(rh+2);
@@ -4522,7 +4522,7 @@ async function saveMaintenancePV(){
       setFont("normal",8.5);drawLines(valueLines,L+57,y+1,4.2);
       y+=rh;
     }
-    y+=9;section("2. OPERAȚIUNI DE MENTENANȚĂ EFECTUATE");
+    y+=9;section("Operațiuni de mentenanță efectuate:");
     if(operations.length){
       operations.forEach((op,index)=>{
         const lines=pdf.splitTextToSize(String(op),CW-18);const rh=Math.max(7,lines.length*4.3+2);ensure(rh+1);
@@ -4533,12 +4533,12 @@ async function saveMaintenancePV(){
       });
     }else{y=wrapped("Nu au fost bifate operațiuni.",L,y,CW,9)+4;}
     y+=8;
-    const closing="Prin semnarea prezentului proces-verbal, Beneficiarul confirmă efectuarea și recepționarea operațiunilor menționate. Documentul a fost întocmit în două exemplare, câte unul pentru fiecare parte.";
+    const closing="Prezentul Proces Verbal a fost încheiat astăzi "+date+" în două exemplare originale, câte unul pentru fiecare parte.";
     const closingLines=pdf.splitTextToSize(closing,CW);const closingH=closingLines.length*4.5+3;
     const sigH=43;ensure(closingH+sigH+16);
     y=wrapped(closing,L,y,CW,9,"normal",1.4)+12;
     const gap=12,col=(CW-gap)/2,sigY=y+8;
-    setFont("bold",9);pdf.text("PRESTATOR",L+col/2,y,{align:"center"});pdf.text("BENEFICIAR",L+col+gap+col/2,y,{align:"center"});
+    setFont("bold",9);pdf.text("Am confirmat efectuarea lucrărilor",L+col/2,y,{align:"center"});pdf.text("Am recepționat lucrările",L+col+gap+col/2,y,{align:"center"});
     setFont("normal",8.5);pdf.text(tech,L+col/2,y+5,{align:"center"});pdf.text(rep,L+col+gap+col/2,y+5,{align:"center"});
     const techSig=document.getElementById("pvTechnicianSignature").toDataURL("image/png");
     const clientSig=document.getElementById("pvCustomerSignature").toDataURL("image/png");
