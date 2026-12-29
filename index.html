@@ -4485,11 +4485,12 @@ async function saveMaintenancePV(){
     const rule=(yy,color=line)=>{g.strokeStyle=color;g.lineWidth=.3;g.beginPath();g.moveTo(12,yy);g.lineTo(198,yy);g.stroke();};
     text("S.C. Vending Zone S.R.L.",12,y+2,9,"700");
     ["+40.733.770.525","contact@ofresh.ro","www.ofresh.ro"].forEach((v,n)=>text(v,12,y+6+n*3,7));
-    try{const logoImage=new Image();logoImage.src="/ofresh-pv-logo.jpg";if(logoImage.decode)await logoImage.decode();else await new Promise((ok,no)=>{logoImage.onload=ok;logoImage.onerror=no;});const logoScale=Math.min(46/logoImage.naturalWidth,20/logoImage.naturalHeight);const logoW=logoImage.naturalWidth*logoScale;const logoH=logoImage.naturalHeight*logoScale;g.drawImage(logoImage,105-logoW/2,y+2,logoW,logoH);}catch(e){throw new Error("Nu am putut încărca imaginea din antet.");}
     const baseY=sigY+29;g.strokeStyle=muted;g.lineWidth=.3;g.beginPath();g.moveTo(19,baseY);g.lineTo(93,baseY);g.moveTo(117,baseY);g.lineTo(191,baseY);g.stroke();
     text("Semnătura tehnicianului",56,baseY+3.5,7,"400","center");text("Semnătura reprezentantului clientului",154,baseY+3.5,7,"400","center");
     if(baseY+7>282)throw new Error("Datele intervenției sunt prea lungi pentru o pagină A4. Verifică adresa și operațiunile.");
     text("PV "+String(p.pvNumber||"")+"  |  Pagina 1 din 1",105,290,6.5,"400","center",muted);
+    // Deseneaza sigla la final, deasupra tuturor elementelor, pentru a evita mascarea ei.
+    try{const logoImage=new Image();logoImage.src="/ofresh-pv-logo.jpg";if(logoImage.decode)await logoImage.decode();else await new Promise((ok,no)=>{logoImage.onload=ok;logoImage.onerror=no;});const logoScale=Math.min(18/logoImage.naturalWidth,18/logoImage.naturalHeight);const logoW=logoImage.naturalWidth*logoScale;const logoH=logoImage.naturalHeight*logoScale;g.drawImage(logoImage,105-logoW/2,11,logoW,logoH);}catch(e){throw new Error("Nu am putut încărca imaginea completă a siglei OFRESH.");}
     const pdf=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4",compress:true});
     pdf.addImage(page.toDataURL("image/jpeg",0.96),"JPEG",0,0,210,297,undefined,"FAST");
     const pdfDataUri=pdf.output("datauristring");
