@@ -4533,11 +4533,39 @@ async function saveMaintenancePV(){
       const capture=await window.html2canvas(page,{backgroundColor:"#ffffff",scale:2,useCORS:true,allowTaint:false,logging:false,windowWidth:794,scrollX:0,scrollY:0});
       if(!capture.width||!capture.height)throw new Error("Previzualizarea PDF nu a putut fi randata.");
       pvPdfDocument=new window.jspdf.jsPDF("p","mm","a4");
-      const pageW=210,pageH=297,margin=7;
-      const scale=Math.min((pageW-2*margin)/capture.width,(pageH-2*margin)/capture.height);
-      const imageW=capture.width*scale,imageH=capture.height*scale;
-      const imageX=(pageW-imageW)/2,imageY=(pageH-imageH)/2;
-      pvPdfDocument.addImage(capture.toDataURL("image/jpeg",0.96),"JPEG",imageX,imageY,imageW,imageH,undefined,"FAST");
+      const pageW=210,pageH=297,margin=9;
+      const usableW=pageW-2*margin,usableH=pageH-2*margin;
+      const pxPerMm=capture.width/usableW;
+      const maxSlice=Math.floor(usableH*pxPerMm);
+      const pageRect=page.getBoundingClientRect();
+      const direct=[...page.children].filter(el=>el!==resetStyle&&el.tagName!=="STYLE");
+      const topOf=el=>Math.max(0,Math.round((el.getBoundingClientRect().top-pageRect.top)*2));
+      const opsSection=direct.find(el=>el.querySelector&&el.querySelector("div[style*='border-bottom']"));
+      const signatureSection=direct.find(el=>el.querySelector&&el.querySelector('img[src^="data:image/png"]'));
+      let splitAt=0;
+      if(capture.height>maxSlice&&opsSection&&signatureSection){
+        const opsTop=topOf(opsSection),sigTop=topOf(signatureSection);
+        if(sigTop>maxSlice&&opsTop>0&&opsTop<maxSlice)splitAt=opsTop;
+      }
+      const cuts=[0];
+      if(splitAt>0)cuts.push(splitAt);
+      let cursor=splitAt||0;
+      while(capture.height-cursor>maxSlice){
+        const target=cursor+maxSlice;
+        const candidates=direct.map(topOf).filter(y=>y>cursor+180&&y<=target);
+        const next=candidates.length?Math.max(...candidates):target;
+        cuts.push(next);cursor=next;
+      }
+      cuts.push(capture.height);
+      for(let pageIndex=0;pageIndex<cuts.length-1;pageIndex++){
+        if(pageIndex)pvPdfDocument.addPage();
+        const y=cuts[pageIndex],h=cuts[pageIndex+1]-y;
+        if(h<=0)continue;
+        const slice=document.createElement("canvas");
+        slice.width=capture.width;slice.height=h;
+        slice.getContext("2d").drawImage(capture,0,y,capture.width,h,0,0,capture.width,h);
+        pvPdfDocument.addImage(slice.toDataURL("image/jpeg",0.96),"JPEG",margin,margin,usableW,h/pxPerMm,undefined,"FAST");
+      }
     }finally{page.remove();}
     const pdfDataUri=pvPdfDocument.output("datauristring");
     const dataUrl=pdfDataUri.slice(pdfDataUri.indexOf(",")+1);
