@@ -4478,7 +4478,7 @@ async function saveMaintenancePV(){
     const S=page.width/210;g.scale(S,S);g.fillStyle="#fff";g.fillRect(0,0,210,297);
     const ink="#232b30",muted="#5a6469",accent="#00705e",line="#bec6c8",pale="#f2f5f4";
     let y=10;
-    const font=(size=8,weight="400")=>{g.font=weight+" "+size+"px Arial,sans-serif";g.fillStyle=ink;};
+    const font=(size=8,weight="400")=>{g.font=weight+" "+(size*0.3528)+"px Arial,sans-serif";g.fillStyle=ink;};
     const text=(v,x,yy,size=8,weight="400",align="left",color=ink)=>{font(size,weight);g.fillStyle=color;g.textAlign=align;g.fillText(String(v??""),x,yy);g.textAlign="left";};
     const wrap=(value,x,yy,width,size=8,weight="400",leading=1.2)=>{
       font(size,weight);const words=String(value??"").split(/\s+/);let rows=[],row="";
